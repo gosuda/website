@@ -1241,9 +1241,6 @@
   .text-white {
     color: var(--color-white);
   }
-  .lowercase {
-    text-transform: lowercase;
-  }
   .no-underline {
     text-decoration-line: none;
   }
