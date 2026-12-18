@@ -340,3 +340,19 @@ func TestFormatLLMsTxtAndFooterLinks(t *testing.T) {
 	}
 }
 
+func TestProcessRootMarkdownFilesFailsFast(t *testing.T) {
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.md")
+	content := "---\ntitle: \"unterminated\n---\n\nbody\n"
+	if err := os.WriteFile(bad, []byte(content), 0644); err != nil {
+		t.Fatalf("write malformed post: %v", err)
+	}
+	gc := &GenerationContext{
+		DataStore: &DataStore{Posts: map[string]*types.Post{}},
+		UsedPosts: map[string]struct{}{},
+		PathMap:   map[string]string{},
+	}
+	if err := processRootMarkdownFiles(gc, []string{bad}); err == nil {
+		t.Fatal("expected an error for malformed markdown, got nil")
+	}
+}

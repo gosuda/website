@@ -56,11 +56,22 @@ jobs:
           PROVIDER: openrouter
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 
-      - name: Commit Changes
-        uses: EndBug/add-and-commit@a94899bca583c204427a224a7af87c02f9b325d5 # v9
-        with:
-          message: "feat(blog): Update blog metadata"
-          pull: '--rebase --autostash'
-          push: 'origin HEAD:main'
-          committer_name: GitHub Actions
-          committer_email: 41898282+github-actions[bot]@users.noreply.github.com
+      # Publish only as a fast-forward from the revision ./build.sh ran on. If main moved
+      # while the build ran, a plain push fails instead of rebasing the stale database on
+      # top of the new tip; the run goes red and the queued run rebuilds from that tip.
+      - name: Commit and publish
+        run: |
+          set -eu
+          git config user.name "GitHub Actions"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to publish"
+            exit 0
+          fi
+          git commit -m "feat(blog): Update blog metadata"
+          if ! git push origin HEAD:main; then
+            echo "main moved during the build; the stale database was not published." >&2
+            echo "The queued run rebuilds from the current tip." >&2
+            exit 1
+          fi
