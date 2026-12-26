@@ -126,30 +126,3 @@ func (g *Document) Hash() string {
 	h.WriteString(g.Metadata.Hash())
 	return hex.EncodeToString(h.Sum(nil))
 }
-
-// LegacyHash computes the previous hash format that included rendered HTML.
-// It is used only to recognize unchanged posts stored before the hash change
-// without triggering retranslation.
-func (g *Document) LegacyHash() string {
-	h := blake3.New()
-	h.WriteString(g.Type.String())
-	h.WriteString(g.Markdown)
-	h.WriteString(g.HTML)
-	h.WriteString(g.Metadata.Hash())
-	return hex.EncodeToString(h.Sum(nil))
-}
-
-// MatchesDocument reports whether p's stored content matches doc without
-// requiring retranslation. It accepts either the current HTML-independent hash
-// or an existing legacy hash whose stored main document has the same source
-// content and metadata.
-func (p *Post) MatchesDocument(doc *Document) bool {
-	if p == nil || doc == nil {
-		return false
-	}
-	hash := doc.Hash()
-	if p.Hash == hash {
-		return true
-	}
-	return p.Main != nil && p.Hash == p.Main.LegacyHash() && p.Main.Hash() == hash
-}

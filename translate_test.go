@@ -487,42 +487,29 @@ func TestDocumentHashIgnoresGeneratedMarkdownHTML(t *testing.T) {
 		t.Fatal("raw HTML Document.Hash() should change when HTML content changes")
 	}
 
-	// Legacy post stored with old HTML-inclusive hash should match regenerated HTML without retranslation,
-	// while still detecting real Markdown edits and rejecting unrelated stale hashes.
-	legacyPost := &types.Post{
+	// updatePostAndTranslate should refresh HTML without bumping UpdatedAt when only generated HTML changed.
+	origUpdatedAt := time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)
+	post := &types.Post{
 		ID:        meta.ID,
-		Hash:      mdOld.LegacyHash(),
+		Hash:      mdOld.Hash(),
 		Main:      mdOld,
-		UpdatedAt: time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC),
+		UpdatedAt: origUpdatedAt,
 	}
-	if !legacyPost.MatchesDocument(mdNew) {
-		t.Fatal("legacy post should match unchanged markdown even when rendered HTML changed")
-	}
-	if legacyPost.MatchesDocument(mdEdited) {
-		t.Fatal("legacy post should not match when markdown content changed")
-	}
-	stalePost := &types.Post{ID: meta.ID, Hash: "stale-hash", Main: mdOld}
-	if stalePost.MatchesDocument(mdNew) {
-		t.Fatal("post with mismatched hash should not match")
-	}
-
-	// updatePostAndTranslate should migrate legacy hash in place without bumping UpdatedAt.
-	origUpdatedAt := legacyPost.UpdatedAt
 	gc := &GenerationContext{
-		DataStore: &DataStore{Posts: map[string]*types.Post{meta.ID: legacyPost}},
+		DataStore: &DataStore{Posts: map[string]*types.Post{meta.ID: post}},
 		UsedPosts: map[string]struct{}{},
 		PathMap:   map[string]string{},
 	}
 	if err := updatePostAndTranslate(gc, mdNew, "root/blog/hash-test.md"); err != nil {
 		t.Fatalf("updatePostAndTranslate: %v", err)
 	}
-	if legacyPost.Hash != mdNew.Hash() {
-		t.Fatalf("expected post.Hash to migrate to %s, got %s", mdNew.Hash(), legacyPost.Hash)
+	if post.Hash != mdNew.Hash() {
+		t.Fatalf("expected post.Hash %s, got %s", mdNew.Hash(), post.Hash)
 	}
-	if !legacyPost.UpdatedAt.Equal(origUpdatedAt) {
-		t.Fatalf("expected UpdatedAt to stay unchanged (%v), got %v", origUpdatedAt, legacyPost.UpdatedAt)
+	if !post.UpdatedAt.Equal(origUpdatedAt) {
+		t.Fatalf("expected UpdatedAt to stay unchanged (%v), got %v", origUpdatedAt, post.UpdatedAt)
 	}
-	if legacyPost.Main.HTML != mdNew.HTML {
+	if post.Main.HTML != mdNew.HTML {
 		t.Fatal("expected post.Main.HTML to be refreshed with newly rendered HTML")
 	}
 }

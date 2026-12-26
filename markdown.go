@@ -121,7 +121,6 @@ func updatePostAndTranslate(gc *GenerationContext, doc *types.Document, path str
 	}
 
 	hash := doc.Hash()
-	changed := !post.MatchesDocument(doc)
 	post.FilePath = path
 	post.Path = doc.Metadata.Path
 	post.Main = doc
@@ -130,7 +129,7 @@ func updatePostAndTranslate(gc *GenerationContext, doc *types.Document, path str
 	}
 	post.Translated[doc.Metadata.Language] = doc
 
-	if changed {
+	if post.Hash != hash {
 		removed := pruneLegacyTranslations(translationsDir, post)
 		if removed > 0 {
 			log.Info().Str("path", path).Int("removed_legacy_langs", removed).Msg("deleted legacy translations for modified post")
@@ -140,11 +139,8 @@ func updatePostAndTranslate(gc *GenerationContext, doc *types.Document, path str
 		if llmModel != nil {
 			enqueuePostTranslations(gc, post, true, doc.Metadata.Language)
 		}
-	} else {
-		post.Hash = hash
-		if llmModel != nil {
-			enqueuePostTranslations(gc, post, false, doc.Metadata.Language)
-		}
+	} else if llmModel != nil {
+		enqueuePostTranslations(gc, post, false, doc.Metadata.Language)
 	}
 
 	if gc.UsedPosts == nil {
