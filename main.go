@@ -274,10 +274,41 @@ func check_retranslate_main(maxAllowed int) {
 	}
 }
 
+func export_translations_main() {
+	zerolog.SetGlobalLevel(zerolog.InfoLevel)
+	ds, err := initializeDatabase(dbFile)
+	if err != nil {
+		log.Fatal().Err(err).Msgf("failed to initialize database file %s", dbFile)
+	}
+	count, err := exportTranslationsToDir(ds, translationsDir)
+	if err != nil {
+		log.Fatal().Err(err).Msg("failed to export translations")
+	}
+	log.Info().Int("exported", count).Str("dir", translationsDir).Msg("exported translations to raw files")
+}
+
+func import_translations_main() {
+	zerolog.SetGlobalLevel(zerolog.InfoLevel)
+	ds, err := initializeDatabase(dbFile)
+	if err != nil {
+		log.Fatal().Err(err).Msgf("failed to initialize database file %s", dbFile)
+	}
+	updated, err := syncTranslationsFromDir(ds, translationsDir)
+	if err != nil {
+		log.Fatal().Err(err).Msg("failed to import translations")
+	}
+	if err := updateDatabase(dbFile, ds); err != nil {
+		log.Fatal().Err(err).Msgf("failed to update database file %s", dbFile)
+	}
+	log.Info().Int("updated", updated).Str("dir", translationsDir).Msg("imported raw translations into database (one-way)")
+}
+
 func printUsage() {
 	fmt.Println("Usage:")
 	fmt.Println("  website                         - Generate website")
 	fmt.Println("  website check_retranslate [max] - Check count of posts requiring translation (default max: 4)")
+	fmt.Println("  website export_translations     - Export existing DB translations to raw files under translations/")
+	fmt.Println("  website import_translations     - One-way sync raw files under translations/ into DB")
 	fmt.Println("  website remove_lang <postID> <lang>  - Remove language translation from a post")
 	fmt.Println("  website remove_lang_all         - Remove all translations except main language")
 	fmt.Println("  website get_translation <postID> <lang> - Get translation markdown")
@@ -315,6 +346,12 @@ func main() {
 			maxAllowed = parsed
 		}
 		check_retranslate_main(maxAllowed)
+		return
+	case "export_translations":
+		export_translations_main()
+		return
+	case "import_translations":
+		import_translations_main()
 		return
 	case "remove_lang":
 		if len(os.Args) < 4 {

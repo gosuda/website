@@ -1,5 +1,7 @@
 package types
 
+import "slices"
+
 type Lang = string
 
 const (
@@ -28,30 +30,50 @@ const (
 	LangBulgarian  Lang = "bg"
 )
 
+// SupportedLanguages are the actively maintained and translated languages.
 var SupportedLanguages = []Lang{
 	LangEnglish,
-	LangSpanish,
-	LangChinese,
 	LangKorean,
 	LangJapanese,
+	LangChinese,
+	LangSpanish,
 	LangGerman,
-	LangRussian,
 	LangFrench,
+	LangPortuguese,
+	LangRussian,
+	LangDanish,
+	LangPolish,
+}
+
+// LegacyLanguages are kept statically for unchanged posts and deleted when a post is modified.
+var LegacyLanguages = []Lang{
 	LangDutch,
 	LangItalian,
 	LangIndonesian,
-	LangPortuguese,
 	LangSwedish,
 	LangCzech,
 	LangSlovak,
-	LangPolish,
 	LangRomanian,
 	LangHungarian,
 	LangFinnish,
 	LangTurkish,
-	LangDanish,
 	LangNorwegian,
 	LangBulgarian,
+}
+
+func IsSupportedLanguage(lang Lang) bool {
+	return slices.Contains(SupportedLanguages, lang)
+}
+
+func IsLegacyLanguage(lang Lang) bool {
+	return slices.Contains(LegacyLanguages, lang)
+}
+
+func AllLanguages() []Lang {
+	all := make([]Lang, 0, len(SupportedLanguages)+len(LegacyLanguages))
+	all = append(all, SupportedLanguages...)
+	all = append(all, LegacyLanguages...)
+	return all
 }
 
 func FullLangName(lang Lang) string {
