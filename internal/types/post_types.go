@@ -18,9 +18,9 @@ const _DocumentType_name = "unknownmarkdownhtml"
 var _DocumentType_index = [...]uint8{0, 7, 15, 19}
 
 func (i DocumentType) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_DocumentType_index)-1 {
+	if i < 0 || i > 2 {
 		return "DocumentType(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := uint64(i) - 0
 	return _DocumentType_name[_DocumentType_index[idx]:_DocumentType_index[idx+1]]
 }

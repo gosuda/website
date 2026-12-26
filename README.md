@@ -7,7 +7,7 @@ This repository contains the source code for the Gosuda static website and blog.
 ## 🖥️ Local Development
 
 ### Prerequisites
-   - **golang** (1.25+)
+   - **golang** (1.27+)
    - **bun**
    - **LLM API Key** (for translation features)
 
