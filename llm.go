@@ -157,7 +157,7 @@ func shouldSkipLLMInit(args []string) bool {
 		return false
 	}
 	switch args[1] {
-	case "check_retranslate", "format_md", "remove_lang", "remove_lang_all", "get_translation", "edit_db":
+	case "check_retranslate", "format_md", "remove_lang", "remove_lang_all", "get_translation", "edit_db", "export_translations", "import_translations":
 		return true
 	default:
 		return false

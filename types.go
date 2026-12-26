@@ -7,11 +7,12 @@ import (
 )
 
 const (
-	rootDir   = "root"
-	publicDir = "public"
-	distDir   = "dist"
-	dbFile    = "zdata/data.json.zstd"
-	baseURL   = "https://gosuda.org"
+	rootDir         = "root"
+	translationsDir = "translations"
+	publicDir       = "public"
+	distDir         = "dist"
+	dbFile          = "zdata/data.json.zstd"
+	baseURL         = "https://gosuda.org"
 )
 
 var (

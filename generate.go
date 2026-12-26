@@ -61,6 +61,13 @@ func generate(gc *GenerationContext) error {
 
 	runTranslationJobs(gc)
 
+	// One-way sync: raw translation files in translations/ override DB entries.
+	if updated, err := syncTranslationsFromDir(gc.DataStore, translationsDir); err != nil {
+		return err
+	} else if updated > 0 {
+		log.Info().Int("updated", updated).Msg("synced raw translation files into datastore")
+	}
+
 	// Remove unused posts
 	for id := range gc.DataStore.Posts {
 		if _, ok := gc.UsedPosts[id]; !ok {
@@ -79,6 +86,10 @@ func generate(gc *GenerationContext) error {
 		if err != nil {
 			return err
 		}
+	}
+
+	// Render post pages for active languages and any unchanged posts that still hold legacy translations.
+	for _, lang := range types.AllLanguages() {
 		err = generatePostPages(gc, lang)
 		if err != nil {
 			return err
