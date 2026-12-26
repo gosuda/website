@@ -340,6 +340,95 @@ func TestFormatLLMsTxtAndFooterLinks(t *testing.T) {
 	}
 }
 
+func TestLanguageReductionAndLegacyPruning(t *testing.T) {
+	if len(types.SupportedLanguages) != 11 {
+		t.Fatalf("expected 11 active SupportedLanguages, got %d: %v", len(types.SupportedLanguages), types.SupportedLanguages)
+	}
+	if len(types.LegacyLanguages) != 12 {
+		t.Fatalf("expected 12 LegacyLanguages, got %d: %v", len(types.LegacyLanguages), types.LegacyLanguages)
+	}
+	if len(types.AllLanguages()) != 23 {
+		t.Fatalf("expected 23 AllLanguages, got %d", len(types.AllLanguages()))
+	}
+
+	tmpDir := t.TempDir()
+	postFile := "root/blog/sample.md"
+	mainDoc := &types.Document{
+		Type:     types.DocumentTypeMarkdown,
+		Markdown: "---\nid: sample\ntitle: Sample\nlanguage: en\n---\n\nHello\n",
+		Metadata: types.Metadata{ID: "sample", Title: "Sample", Language: "en"},
+	}
+	koDoc := &types.Document{
+		Type:     types.DocumentTypeMarkdown,
+		Markdown: "---\nid: sample\ntitle: 샘플\nlanguage: ko\n---\n\n안녕하세요\n",
+		Metadata: types.Metadata{ID: "sample", Title: "샘플", Language: "ko"},
+	}
+	nlDoc := &types.Document{
+		Type:     types.DocumentTypeMarkdown,
+		Markdown: "---\nid: sample\ntitle: Voorbeeld\nlanguage: nl\n---\n\nHallo\n",
+		Metadata: types.Metadata{ID: "sample", Title: "Voorbeeld", Language: "nl"},
+	}
+
+	post := &types.Post{
+		ID:       "sample",
+		FilePath: postFile,
+		Main:     mainDoc,
+		Translated: map[string]*types.Document{
+			"en": mainDoc,
+			"ko": koDoc,
+			"nl": nlDoc,
+		},
+	}
+	ds := &DataStore{Posts: map[string]*types.Post{"sample": post}}
+
+	exported, err := exportTranslationsToDir(ds, tmpDir)
+	if err != nil {
+		t.Fatalf("exportTranslationsToDir: %v", err)
+	}
+	if exported != 2 {
+		t.Fatalf("expected 2 exported non-main translations, got %d", exported)
+	}
+
+	// Verify one-way sync: manual edit on disk overrides DB.
+	koPath := translationFilePath(tmpDir, postFile, "ko")
+	editedKo := "---\nid: sample\ntitle: 수동 샘플\nlanguage: ko\n---\n\n수동 번역 본문\n"
+	if err := os.WriteFile(koPath, []byte(editedKo), 0644); err != nil {
+		t.Fatalf("write edited ko: %v", err)
+	}
+	updated, err := syncTranslationsFromDir(ds, tmpDir)
+	if err != nil {
+		t.Fatalf("syncTranslationsFromDir: %v", err)
+	}
+	if updated != 1 {
+		t.Fatalf("expected 1 updated translation from disk, got %d", updated)
+	}
+	if post.Translated["ko"].Metadata.Title != "수동 샘플" {
+		t.Errorf("expected manual title from disk, got %q", post.Translated["ko"].Metadata.Title)
+	}
+
+	// Verify legacy pruning removes legacy translations from memory and disk, keeping active & main.
+	nlPath := translationFilePath(tmpDir, postFile, "nl")
+	if _, err := os.Stat(nlPath); err != nil {
+		t.Fatalf("expected nl file to exist before prune: %v", err)
+	}
+	removed := pruneLegacyTranslations(tmpDir, post)
+	if removed != 1 {
+		t.Fatalf("expected 1 legacy translation removed, got %d", removed)
+	}
+	if _, ok := post.Translated["nl"]; ok {
+		t.Error("expected nl translation to be deleted from memory")
+	}
+	if _, err := os.Stat(nlPath); !os.IsNotExist(err) {
+		t.Error("expected nl raw file to be deleted from disk")
+	}
+	if _, ok := post.Translated["ko"]; !ok {
+		t.Error("expected active ko translation to be preserved")
+	}
+	if _, ok := post.Translated["en"]; !ok {
+		t.Error("expected main en translation to be preserved")
+	}
+}
+
 func TestProcessRootMarkdownFilesFailsFast(t *testing.T) {
 	dir := t.TempDir()
 	bad := filepath.Join(dir, "bad.md")
