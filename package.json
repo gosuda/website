@@ -1,17 +1,21 @@
 {
   "name": "website",
   "devDependencies": {
-    "@tailwindcss/cli": "^4.3.3",
+    "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/typography": "^0.5.20",
-    "@types/bun": "^1.4.4",
-    "caniuse-lite": "^1.0.30001819",
-    "markdownlint-cli2": "^0.24.0",
-    "prettier": "^3.9.10",
-    "tailwindcss": "^4.3.3",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "caniuse-lite": "^1.0.30001835",
+    "markdownlint-cli2": "^0.25.0",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
   },
   "peerDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "katex": "^0.19.2",
+    "postcss-selector-parser": "^6.1.6"
   },
   "scripts": {
     "build": "tailwindcss -i public/tailwind-main.css -o public/main.css",
