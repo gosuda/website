@@ -342,7 +342,7 @@ func checkRetranslateTargets(ds *DataStore, dir string) ([]RetranslateTarget, er
 			continue
 		}
 
-		if post.Hash != doc.Hash() {
+		if !post.MatchesDocument(doc) {
 			targets = append(targets, RetranslateTarget{
 				Path:   path,
 				ID:     doc.Metadata.ID,
