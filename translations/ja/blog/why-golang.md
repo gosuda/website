@@ -1,0 +1,59 @@
+---
+id: 9c37eb84639db83d3a69282adfcbbc84
+author: Rabbit Princess
+title: システムおよびバックエンドエンジニアリングの観点から見たGo言語の5つの設計特性
+description: 高速なネイティブcompileと実行性能、frameworkなしで動作するstandard library（net/http、database/sql）、M:N goroutine scheduler、backward compatibilityの保証を中心に、Goの設計哲学を整理する。
+language: ja
+date: 2025-07-17T03:02:30.365542012Z
+path: /blog/posts/why-the-go-language-zdb70b280
+category: language
+---
+
+## 序論
+
+プログラミング言語は、製品を構築するための道具である。単にどの言語を使用するかによって、開発者の実力が決定されるわけではない。しかしながら、どの言語を選択し、どのように扱うかは、開発者の思考様式および成長の方向性に直接的な影響を与え得る。とりわけ、現在使用している言語から離れて他の言語と比較することは、技術的視野を広げ、本質に対する感覚を養う上で大いに有益である。本稿では、筆者がなぜGoを選択したのか、そしてそれがどのような点で開発者の成長に資するのかについて、五つの側面に分けて論じる。
+
+## 1. Goは性能と生産性の均衡を保った言語である。
+
+世の中には数多くのプログラミング言語が存在し、いずれの言語もそれぞれの特性に応じた長所と短所を有する。
+
+- Cは優れた性能と低水準の制御を可能とするが、メモリ管理を開発者が直接行う必要があり、高水準の機能が不足しているため生産性が低く保守が困難である。
+- C++およびRustは、object-oriented、template、metaprogrammingなどの多様な高度機能をサポートしているが、構文が複雑で学習曲線が急峻であり、compile速度が遅いため反復的なdeployには適さない。
+- JavaおよびC#は、platform独立性と安定性を提供するため大規模serviceで広く利用されているが、重量級のvirtual machine上で実行されることからdeployおよび実行環境が複雑であり、resource要件も高い。
+- PythonおよびJavascriptは、簡潔な構文と豊富なecosystemのおかげで迅速な開発に適しているが、実行性能が低くecosystemの信頼度も高くないため、大規模systemにおいて構造的限界が露呈する。
+
+これに対して、Golangは性能と生産性の間において優れた均衡を備えた言語である。GoはCと同様のcompiled languageであるため高い実行性能を保証しつつ、高速なcompile速度によってinterpreter水準のdeploy柔軟性を提供する。すなわち、Goは顕著な欠点なく大半の環境において安定的に活用可能な、均衡の取れた言語である。
+
+## 2. Goはcargo cult programmingを防止する。
+
+> 第二次世界大戦中、連合軍は戦争を支援するため太平洋の島に空軍基地を建設した。大量の補給物資と軍装備品の支援により、兵士および現地住民の生活は大きく変化した。住民たちは、飛行機が製造された衣類や缶詰食品、その他の物資を運搬してくる光景を初めて目にした。戦争が終結すると、基地は放棄され、貨物はもはや到着しなくなった。そこで島の住民たちは、兵士を模倣するために航空交通管制官や兵士、船員のような服装を身にまとい、滑走路に似た場所を造成して、棒を用いながら航空機へ着陸信号を送った。彼らは航空機から貨物がパラシュートで投下されるようにと行進を続けた。しかしながら、彼らが待ち望む飛行機はついに飛来しなかった。
+
+cargo cult programmingとは、codeや技術の原理を理解しないまま表面的な形式のみを模倣する開発習慣を指す。現代の開発者、とりわけweb開発分野においては、このように意味を理解せず追随する習慣が頻繁に見られる。React、Next、Spring、Djangoのようなframeworkのおかげで内部構造を知らずとも開発が可能となったが、些細なerror一つに対しても適切に対処できない事例が多い。さらに近年、AI code生成ツールまで加わったことにより、codeを直接記述したり原理を理解したりするよりも、結果のみをコピー・ペーストする開発様式が一層蔓延しつつある。
+
+Goはこのような問題を、言語哲学の次元において根本的に回避する。Goはframework中心ではなく、standard library中心で設計された言語である。開発者はnet/http、database/sqlといった基本libraryのみでも実service水準のweb serverを構築することができ、それを通じて自然とnetwork、database、I/Oなどの低水準構造に対する直感と理解を培うことになる。このようにframeworkに依存せず基礎から着実に習得できる構造は、開発者が技術の本質を見失うことなく継続的に成長するための基盤となる。
+
+## 3. Goは強力なconcurrency modelを提供する。
+
+現代のCPUは、単一coreの速度を高めるよりも、複数のcoreを並列に活用して性能を向上させる方向へ発展している。これに伴い、一つのprogramが複数の作業を同時に処理できるconcurrencyは不可欠となり、それを効率的に設計および実装し得る言語の重要性もますます高まっている。
+Goはこのような環境に最適化された言語である。goroutineはGoが提供する軽量threadであり、数KB水準のstackのみで生成可能であって、数千個を同時に実行してもsystem resourceをほとんど消費しない。Go runtimeは独自のM:N schedulerを通じて数多くのgoroutineをOS threadへ効率的に分散させ、この過程は開発者が直接介入せずとも自動的に最適化される。これにより開発者は、複雑なsynchronization logicやcustom schedulingを用いることなく、安全かつ一貫した方式でconcurrency logicを設計することができる。
+
+またGoは、mutex、waitGroupのようなsynchronization tool、およびchannel、contextを活用した現代的なconcurrency設計を積極的に支援する。このような構造のおかげで、開発者は複雑な理論に縛られることなくconcurrencyとparallelismに対する実質的な感覚を自然と体得でき、無から活用可能な高水準のabstractionおよび設計能力に到達することができる。
+
+## 4. Goは優れた開発者たちが中心となって創り上げた言語である。
+
+GoはGoogle、ならびにRobert Griesemer、Rob Pike、Ken Thompsonという伝説的な開発者たちが主導して誕生した言語である。とりわけ彼らはUnixおよびC言語の創始者、ならびにcompilerおよびsystem software分野の巨匠たちであり、その存在自体がGoの技術的信頼度を証明している。
+ここに数多くのGoogle engineerたちの実戦経験と大規模service運用のノウハウが反映されたことで、Goは当初から現実的な問題解決を志向し、一貫した哲学と方向性をもって発展してきた。
+
+他の言語は往々にして、compatibilityの断絶、設計変更、不安定なlicense、非標準化されたecosystemによってcommunityや利用者に混乱をもたらすことがある。例えば、Pythonは2と3のcompatibility断絶によってecosystemが数年間二分され、JavaはOracleによる買収以降、license方針が不安定化したことで企業が導入を敬遠する事例が増加した。またNode.jsは依然としてCJSとESMが共存しており、一貫したmodule systemを提供できていない。
+
+一方、Goは一貫性と安定性を最優先の価値とする言語である。
+Go teamはbackward compatibilityを徹底的に維持し、新たな機能を導入する際にも既存のcodeと衝突しないよう漸進的な統合方式を堅持している。構文においても不要なkeywordを排除し、過度なabstractionを制限することで、言語自体が不必要に複雑化することを防止している。
+また、go fmt、go mod、go build、go testといった一貫した公式toolchainは、すべてのGo projectが同一の開発環境および構造を有するよう誘導し、強力かつ実用的なstandard libraryは、別途frameworkを用いることなくweb server、file処理、database連携など実戦開発に必要な大半の機能を忠実に支援している。
+
+## 5. Gopherが可愛い。
+
+![Gopher1](/assets/images/why-golang/gopher1.png)
+
+![Gopher2](/assets/images/why-golang/gopher2.png)
+
+![Gopher3](/assets/images/why-golang/gopher3.webp)
