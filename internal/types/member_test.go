@@ -2,6 +2,7 @@ package types
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -171,6 +172,32 @@ func TestMemberProfileLoaderRejectsAmbiguousClaims(t *testing.T) {
 	}
 }
 
+func TestMemberProfileTranslationLanguages(t *testing.T) {
+	members, err := memberFixtureLoad(t, map[string]string{
+		"members/alice/profile.json": `{"name":"Alice","translations":{"ko":{"name":"앨리스"}}}`,
+	})
+	if err != nil {
+		t.Fatalf("ko profile translation should load: %v", err)
+	}
+	if len(members) != 1 || members[0].Translations["ko"].Name != "앨리스" {
+		t.Fatalf("unexpected members with ko translation: %+v", members)
+	}
+
+	_, err = memberFixtureLoad(t, map[string]string{
+		"members/alice/profile.json": `{"name":"Alice","translations":{"nl":{"name":"Alice NL"}}}`,
+	})
+	if err == nil {
+		t.Fatal("expected nl profile translation to be rejected")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, `"nl"`) {
+		t.Fatalf("expected error to mention %q, got %v", `"nl"`, err)
+	}
+	if !strings.Contains(msg, "supported") {
+		t.Fatalf("expected error to mention supported languages, got %v", err)
+	}
+}
+
 func TestMemberLocalizedFallbackAndCopyIsolation(t *testing.T) {
 	member := Member{
 		Handle: "alice",
@@ -274,6 +301,69 @@ func TestMemberWritingVariantAndFallbackPaths(t *testing.T) {
 		if len(articles) != 1 || articles[0].Title != "Hello" || articles[0].URL != "/blog/hello/" {
 			t.Fatalf("lang %q: expected fallback to original article, got %+v", lang, articles)
 		}
+	}
+}
+
+func TestMemberWritingBlogOnlyClassifier(t *testing.T) {
+	member := Member{Handle: "alice", Name: "Alice"}
+	date := memberFixtureMoment(2025, 1, 15)
+
+	packagePage := memberFixturePost("alice", "Randflake", "/randflake", date)
+	packagePage.Main.Metadata.GoPackage = "gosuda.org/randflake"
+	blogPackagePage := memberFixturePost("alice", "Randflake", "/blog/posts/randflake/", date)
+	blogPackagePage.Main.Metadata.GoPackage = "gosuda.org/randflake"
+	dockerBlogPost := memberFixturePost("alice", "Docker in Docker inside gVisor with gvx", "/blog/posts/docker-in-docker-inside-gvisor-with-gvx-z48916d03", date)
+	dockerBlogPost.FilePath = "root/blog/docker-in-docker-inside-gvisor-with-gvx.md"
+	dockerBlogPost.Main.Metadata.GoPackage = "z.gfire.dev/gvx"
+	portalPackagePage := memberFixturePost("alice", "Portal Tunnel", "/blog/posts/portal-tunnel/", date)
+	portalPackagePage.FilePath = "root/packages/portal-tunnel.md"
+	portalPackagePage.Main.Metadata.GoPackage = "gosuda.org/portal"
+	nearPrefixSource := memberFixturePost("alice", "Post", "/blog/posts/post/", date)
+	nearPrefixSource.FilePath = "root/blogger/post.md"
+
+	posts := map[string]*Post{
+		"real-blog":         memberFixturePost("alice", "Why the Go Language", "/blog/posts/why-the-go-language-zdb70b280", date),
+		"package-page":      packagePage,
+		"blog-package-page": blogPackagePage,
+		"near-prefix":       memberFixturePost("alice", "Near Prefix", "/blogx/hello/", date),
+		"blog-root":         memberFixturePost("alice", "Blog Root", "/blog", date),
+		"docker-blog":       dockerBlogPost,
+		"portal-package":    portalPackagePage,
+		"blogger-source":    nearPrefixSource,
+	}
+
+	articles := member.Writing(posts, LangEnglish)
+	gotURLs := make([]string, 0, len(articles))
+	for _, a := range articles {
+		gotURLs = append(gotURLs, a.URL)
+	}
+	wantURLs := []string{
+		"/blog/posts/docker-in-docker-inside-gvisor-with-gvx-z48916d03",
+		"/blog/posts/why-the-go-language-zdb70b280",
+	}
+	if !reflect.DeepEqual(gotURLs, wantURLs) {
+		t.Fatalf("blog-only articles = %v, want %v", gotURLs, wantURLs)
+	}
+}
+
+func TestMemberWritingHiddenVariant(t *testing.T) {
+	date := memberFixtureMoment(2025, 1, 15)
+	post := memberFixturePost("alice", "Hello", "/blog/hello/", date)
+	post.Translated = map[string]*Document{
+		"ko": {Metadata: Metadata{
+			Author: "alice", Title: "안녕하세요", Description: "한국어 설명",
+			Language: LangKorean, Path: "/blog/hello/", Date: date, Hidden: true,
+		}},
+	}
+	member := Member{Handle: "alice", Name: "Alice"}
+	posts := map[string]*Post{"hello": post}
+
+	if got := member.Writing(posts, LangKorean); len(got) != 0 {
+		t.Fatalf("expected no article for hidden ko variant, got %+v", got)
+	}
+	got := member.Writing(posts, LangEnglish)
+	if len(got) != 1 || got[0].Title != "Hello" || got[0].URL != "/blog/hello/" {
+		t.Fatalf("expected English article for LangEnglish, got %+v", got)
 	}
 }
 

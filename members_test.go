@@ -135,6 +135,14 @@ func TestLoadMembersAbsentDirectory(t *testing.T) {
 	}
 }
 
+func TestCheckedInMemberProfiles(t *testing.T) {
+	members, err := types.LoadMembers(os.DirFS(rootDir))
+	if err != nil {
+		t.Fatalf("invalid checked-in member profiles under %s (members/*/profile.json): %v", rootDir, err)
+	}
+	t.Logf("loaded %d valid checked-in member profiles", len(members))
+}
+
 func TestLoadMembersRejectsInvalidProfiles(t *testing.T) {
 	cases := map[string]string{
 		"handle property": `{"handle": "tester", "name": "Test Person", "bio": "Bio."}`,

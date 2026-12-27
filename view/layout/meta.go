@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	"gosuda.org/website/internal/types"
 )
 
 type Metadata struct {
@@ -47,6 +49,14 @@ func (m *Metadata) HomeURL() string {
 		return "/"
 	}
 	return "/" + m.Language + "/"
+}
+
+// MembersURL returns the localized members directory path.
+func (m *Metadata) MembersURL() string {
+	if m == nil || m.Language == "" || m.Language == "en" || !types.IsSupportedLanguage(m.Language) {
+		return "/members/"
+	}
+	return "/" + m.Language + "/members/"
 }
 
 // FeedURL returns the localized RSS feed path.

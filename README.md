@@ -111,7 +111,7 @@ A non-hidden post appears in your Writing section when its `author` value matche
 
 ### 4. Add translations only where you have them
 
-`translations` is optional. Add an entry only for a language in which you want a different display name or bio, and key it with the same language code the site uses. When a language has no entry, the base `name` and `bio` are shown for that variant. All other profile fields are shared across languages, and the generated pages keep the existing canonical, `hreflang`, footer, and language-switcher behavior.
+`translations` is optional. Add an entry only for a language in which you want a different display name or bio, and key it with the same language code the site uses. When a language has no entry, the base `name` and `bio` are shown for that variant. A `translations` key must be one of the active site languages `en`, `ko`, `ja`, `zh`, `es`, `de`, `fr`, `pt`, `ru`, `da`, `pl` (`types.SupportedLanguages`); member pages are generated only for those languages (English unprefixed), so a legacy code such as `nl` must not be used as a profile translation key. All other profile fields are shared across languages, and the generated pages keep the existing canonical, `hreflang`, footer, and language-switcher behavior.
 
 ### 5. Propose and update your page by pull request
 
@@ -125,11 +125,16 @@ Later bio, link, project, talk, alias, and translation changes go through the sa
 Local validation, from the repository root:
 
 ```bash
-go test -count=1 ./internal/types . -run 'Member'
-npm run format:check
+go test -count=1 -run 'Member' .
 ```
 
-The profile loader validates names, author aliases and URLs, and canonical article links are derived from the main author metadata. Fix any errors these checks report before opening the pull request.
+This loads the real checked-in `root/members/*/profile.json` files through `types.LoadMembers`. The `-count=1` flag disables test result caching, so an edited profile is always rechecked. A failure reports the profile path and the error (for example, a missing name, an invalid URL, or a duplicate author claim), and the same test runs in the pull request gate Go test step. Fix any errors this check reports before opening the pull request.
+
+Run the separate formatting check:
+
+```bash
+npm run format:check
+```
 
 ---
 

@@ -14,9 +14,9 @@ templ Header(m *Metadata) {
 				<a href={ templ.SafeURL(m.HomeURL() + "#posts") } class="hidden whitespace-nowrap rounded-md px-3 py-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:block">Blog</a>
 				<a href={ templ.SafeURL(m.HomeURL() + "#projects") } class="hidden whitespace-nowrap rounded-md px-3 py-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:block">Projects</a>
 				if m != nil && (m.IsMemberDirectory || m.MemberHandle != "") {
-					<a href={ templ.SafeURL(m.HomeURL() + "members/") } aria-current="page" class="whitespace-nowrap rounded-md px-2 py-2 font-bold text-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-3">Members</a>
+					<a href={ templ.SafeURL(m.MembersURL()) } aria-current="page" class="whitespace-nowrap rounded-md px-2 py-2 font-bold text-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-3">Members</a>
 				} else {
-					<a href={ templ.SafeURL(m.HomeURL() + "members/") } class="whitespace-nowrap rounded-md px-2 py-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-3">Members</a>
+					<a href={ templ.SafeURL(m.MembersURL()) } class="whitespace-nowrap rounded-md px-2 py-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-3">Members</a>
 				}
 				<a href="https://github.com/gosuda" target="_blank" rel="noopener noreferrer" aria-label="GitHub" class="flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
 					@ui.GitHubIcon("size-4")

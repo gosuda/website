@@ -360,8 +360,8 @@ func normalizeAuthors(m *Member) error {
 
 func normalizeTranslations(m *Member) error {
 	for lang, tr := range m.Translations {
-		if !IsSupportedLanguage(lang) && !IsLegacyLanguage(lang) {
-			return fmt.Errorf("unsupported translation language %q", lang)
+		if !IsSupportedLanguage(lang) {
+			return fmt.Errorf("unsupported translation language %q: member profiles are generated only for supported languages (%s)", lang, strings.Join(SupportedLanguages, ", "))
 		}
 		var err error
 		if tr.Name, err = cleanTextField("translation name", tr.Name); err != nil {
@@ -565,7 +565,11 @@ func (m Member) Localized(lang Lang) Member {
 // and explicit Authors aliases. For each post the article uses the variant
 // for lang when the generator emits one (a known language with a
 // translation present, or lang matching the main document); otherwise it
-// falls back to the original document and its emitted path.
+// falls back to the original document and its emitted path. Only blog
+// posts are attributed: a post counts as a blog post when its source
+// file is under root/blog/ (when FilePath is present) and its published
+// path is under /blog/, and package pages are excluded even when the
+// byline matches a claim.
 func (m Member) Writing(posts map[string]*Post, lang Lang) []MemberArticle {
 	claims := make(map[string]struct{})
 	for _, k := range m.claimKeys() {
@@ -620,6 +624,9 @@ func (m Member) articleForPost(post *Post, requested string, claims map[string]s
 	if !strings.HasPrefix(path, "/") {
 		path = "/" + path
 	}
+	if !isBlogPost(post, path) {
+		return MemberArticle{}, false
+	}
 	title := doc.Metadata.Title
 	description := doc.Metadata.Description
 	date := doc.Metadata.Date
@@ -649,10 +656,42 @@ func (p *Post) variantDocument(lang string) (*Document, string) {
 		}
 		return p.Main, mainLang
 	}
-	if doc, ok := p.Translated[lang]; ok && doc != nil {
+	if doc, ok := p.Translated[lang]; ok && doc != nil && (IsSupportedLanguage(lang) || IsLegacyLanguage(lang)) {
 		return doc, lang
 	}
 	return nil, ""
+}
+
+// isBlogPost reports whether a post is a blog post. Its published path
+// must be under /blog/ (the trailing slash enforces a segment boundary,
+// so /blog and /blogx/... fail). When FilePath is present, the source
+// directory decides: the source file must be under root/blog/, and
+// GoPackage does not veto, because genuine root/blog articles carry
+// go_package metadata and a root/packages page can carry a /blog/posts/
+// path. When FilePath is absent, it falls back to the feeds.go
+// isPackagePost rule (in the main package, so it cannot be imported from
+// types), under which package pages are not blog posts.
+func isBlogPost(post *Post, path string) bool {
+	if post == nil || !strings.HasPrefix(path, "/blog/") {
+		return false
+	}
+	filePath := strings.ReplaceAll(strings.TrimSpace(post.FilePath), "\\", "/")
+	if filePath == "" {
+		return post.Main == nil || post.Main.Metadata.GoPackage == ""
+	}
+	prev := ""
+	prevWasRootBlog := false
+	for seg := range strings.SplitSeq(filePath, "/") {
+		if seg == "" || seg == "." {
+			continue
+		}
+		if prevWasRootBlog {
+			return true
+		}
+		prevWasRootBlog = prev == "root" && seg == "blog"
+		prev = seg
+	}
+	return false
 }
 
 func localizedPath(docLang, path string) string {
