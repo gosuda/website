@@ -429,3 +429,87 @@ func TestLanguageReductionAndLegacyPruning(t *testing.T) {
 	}
 }
 
+func TestProcessRootMarkdownFilesFailsFast(t *testing.T) {
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.md")
+	content := "---\ntitle: \"unterminated\n---\n\nbody\n"
+	if err := os.WriteFile(bad, []byte(content), 0644); err != nil {
+		t.Fatalf("write malformed post: %v", err)
+	}
+	gc := &GenerationContext{
+		DataStore: &DataStore{Posts: map[string]*types.Post{}},
+		UsedPosts: map[string]struct{}{},
+		PathMap:   map[string]string{},
+	}
+	if err := processRootMarkdownFiles(gc, []string{bad}); err == nil {
+		t.Fatal("expected an error for malformed markdown, got nil")
+	}
+}
+
+func TestDocumentHashIgnoresGeneratedMarkdownHTML(t *testing.T) {
+	meta := types.Metadata{
+		ID:          "doc-html-test",
+		Title:       "Hash Test",
+		Description: "desc",
+		Language:    "en",
+		Date:        time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		Path:        "/blog/posts/hash-test",
+	}
+	mdOld := &types.Document{
+		Type:     types.DocumentTypeMarkdown,
+		Markdown: "---\nid: doc-html-test\n---\n\n```go\nfmt.Println(1)\n```\n",
+		HTML:     "<pre><code>old highlight</code></pre>",
+		Metadata: meta,
+	}
+	mdNew := &types.Document{
+		Type:     types.DocumentTypeMarkdown,
+		Markdown: mdOld.Markdown,
+		HTML:     "<pre><code class=\"chroma\">new highlight</code></pre>",
+		Metadata: meta,
+	}
+	mdEdited := &types.Document{
+		Type:     types.DocumentTypeMarkdown,
+		Markdown: "---\nid: doc-html-test\n---\n\n```go\nfmt.Println(2)\n```\n",
+		HTML:     mdOld.HTML,
+		Metadata: meta,
+	}
+
+	if mdOld.Hash() != mdNew.Hash() {
+		t.Fatalf("markdown Document.Hash() changed when only generated HTML changed: %s != %s", mdOld.Hash(), mdNew.Hash())
+	}
+	if mdOld.Hash() == mdEdited.Hash() {
+		t.Fatal("markdown Document.Hash() did not change when Markdown content changed")
+	}
+
+	htmlA := &types.Document{Type: types.DocumentTypeHTML, HTML: "<p>a</p>", Metadata: meta}
+	htmlB := &types.Document{Type: types.DocumentTypeHTML, HTML: "<p>b</p>", Metadata: meta}
+	if htmlA.Hash() == htmlB.Hash() {
+		t.Fatal("raw HTML Document.Hash() should change when HTML content changes")
+	}
+
+	// updatePostAndTranslate should refresh HTML without bumping UpdatedAt when only generated HTML changed.
+	origUpdatedAt := time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)
+	post := &types.Post{
+		ID:        meta.ID,
+		Hash:      mdOld.Hash(),
+		Main:      mdOld,
+		UpdatedAt: origUpdatedAt,
+	}
+	gc := &GenerationContext{
+		DataStore: &DataStore{Posts: map[string]*types.Post{meta.ID: post}},
+		UsedPosts: map[string]struct{}{},
+		PathMap:   map[string]string{},
+	}
+	if err := updatePostAndTranslate(gc, mdNew, "root/blog/hash-test.md"); err != nil {
+		t.Fatalf("updatePostAndTranslate: %v", err)
+	}
+	if post.Hash != mdNew.Hash() {
+		t.Fatalf("expected post.Hash %s, got %s", mdNew.Hash(), post.Hash)
+	}
+	if !post.UpdatedAt.Equal(origUpdatedAt) {
+		t.Fatalf("expected UpdatedAt to stay unchanged (%v), got %v", origUpdatedAt, post.UpdatedAt)
+	}
+	if post.Main.HTML != mdNew.HTML {
+		t.Fatal("expected post.Main.HTML to be refreshed with newly rendered HTML")
+	}
+}

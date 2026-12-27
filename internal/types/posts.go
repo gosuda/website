@@ -112,11 +112,17 @@ func (g *Metadata) Hash() string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// Hash hashes the document's source content and metadata so changes to
+// generated HTML (for example from Markdown or syntax-highlighter upgrades)
+// do not trigger retranslation. For non-Markdown documents (such as raw HTML),
+// HTML is the source content and remains part of the hash.
 func (g *Document) Hash() string {
 	h := blake3.New()
 	h.WriteString(g.Type.String())
 	h.WriteString(g.Markdown)
-	h.WriteString(g.HTML)
+	if g.Type != DocumentTypeMarkdown {
+		h.WriteString(g.HTML)
+	}
 	h.WriteString(g.Metadata.Hash())
 	return hex.EncodeToString(h.Sum(nil))
 }
