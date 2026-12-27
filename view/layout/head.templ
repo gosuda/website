@@ -6,6 +6,9 @@ templ Head(m *Metadata) {
 	<head>
 		<meta charset="UTF-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+		if m.GoImport != "" {
+			<meta name="go-import" content={ m.GoImport }/>
+		}
 		<script>
 			(function() {
 				try {
@@ -51,9 +54,6 @@ templ Head(m *Metadata) {
 		}
 		if len(m.Keywords) > 0 {
 			<meta name="keywords" content={ strings.Join(m.Keywords, ",") }/>
-		}
-		if m.GoImport != "" {
-			<meta name="go-import" content={ m.GoImport }/>
 		}
 		if m.CustomHead != "" {
 			@templ.Raw(m.CustomHead)
