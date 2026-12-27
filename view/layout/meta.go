@@ -7,24 +7,26 @@ import (
 )
 
 type Metadata struct {
-	Language    string
-	Title       string
-	Description string
-	Author      string
-	Keywords    []string
-	Image       string
-	URL         string
-	BaseURL     string
-	Canonical   string
-	MarkdownURL string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	GoImport    string
-	GoPackage   string
-	GoRepoURL   string
-	Category    string
-	IsIndex     bool
-	CustomHead  string
+	Language          string
+	Title             string
+	Description       string
+	Author            string
+	Keywords          []string
+	Image             string
+	URL               string
+	BaseURL           string
+	Canonical         string
+	MarkdownURL       string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	GoImport          string
+	GoPackage         string
+	GoRepoURL         string
+	Category          string
+	IsIndex           bool
+	IsMemberDirectory bool
+	MemberHandle      string
+	CustomHead        string
 
 	Alternate *Alternate
 }
@@ -119,6 +121,88 @@ func (m *Metadata) JSONLD() string {
 		canonical = m.URL
 	}
 
+	website := map[string]any{
+		"@type": "WebSite",
+		"name":  "GoSuda",
+		"url":   baseURL,
+		"@id":   baseURL + "/#website",
+	}
+
+	if m.IsMemberDirectory {
+		page := map[string]any{
+			"@context":    "https://schema.org",
+			"@type":       "CollectionPage",
+			"name":        m.Title,
+			"headline":    m.Title,
+			"description": m.Description,
+			"url":         canonical,
+			"inLanguage":  m.Language,
+			"isPartOf":    website,
+			"publisher":   publisher,
+		}
+		if m.Image != "" {
+			page["image"] = m.Image
+		}
+		if !m.CreatedAt.IsZero() {
+			page["dateCreated"] = m.CreatedAt.UTC().Format(time.RFC3339)
+			page["datePublished"] = m.CreatedAt.UTC().Format(time.RFC3339)
+		}
+		if !m.UpdatedAt.IsZero() {
+			page["dateModified"] = m.UpdatedAt.UTC().Format(time.RFC3339)
+		}
+		data, err := json.Marshal(page)
+		if err != nil {
+			return ""
+		}
+		return string(data)
+	}
+
+	if m.MemberHandle != "" {
+		personName := m.Author
+		if personName == "" || strings.EqualFold(strings.TrimSpace(personName), "GoSuda") {
+			personName = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(m.Title), " | GoSuda"))
+		}
+		person := map[string]any{
+			"@type": "Person",
+			"name":  personName,
+			"url":   canonical,
+		}
+		if m.Image != "" {
+			person["image"] = m.Image
+		}
+		if !m.CreatedAt.IsZero() {
+			person["dateCreated"] = m.CreatedAt.UTC().Format(time.RFC3339)
+			person["datePublished"] = m.CreatedAt.UTC().Format(time.RFC3339)
+		}
+		if !m.UpdatedAt.IsZero() {
+			person["dateModified"] = m.UpdatedAt.UTC().Format(time.RFC3339)
+		}
+		page := map[string]any{
+			"@context":    "https://schema.org",
+			"@type":       "ProfilePage",
+			"name":        m.Title,
+			"headline":    m.Title,
+			"description": m.Description,
+			"url":         canonical,
+			"inLanguage":  m.Language,
+			"isPartOf":    website,
+			"publisher":   publisher,
+			"mainEntity":  person,
+		}
+		if !m.CreatedAt.IsZero() {
+			page["dateCreated"] = m.CreatedAt.UTC().Format(time.RFC3339)
+			page["datePublished"] = m.CreatedAt.UTC().Format(time.RFC3339)
+		}
+		if !m.UpdatedAt.IsZero() {
+			page["dateModified"] = m.UpdatedAt.UTC().Format(time.RFC3339)
+		}
+		data, err := json.Marshal(page)
+		if err != nil {
+			return ""
+		}
+		return string(data)
+	}
+
 	author := map[string]any{
 		"@type": "Organization",
 		"name":  "GoSuda",
@@ -189,4 +273,3 @@ func (m *Metadata) JSONLD() string {
 	}
 	return string(data)
 }
-

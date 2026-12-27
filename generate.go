@@ -66,6 +66,10 @@ func generate(gc *GenerationContext) error {
 		}
 	}
 
+	if err := generateMemberPages(gc); err != nil {
+		return err
+	}
+
 	gh, err := fetchGitHubStats("gosuda")
 	if err != nil {
 		log.Warn().Err(err).Msg("failed to fetch github stats, hiding them on the home page")

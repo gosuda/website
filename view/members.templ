@@ -1,0 +1,357 @@
+package view
+
+import (
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"gosuda.org/website/internal/types"
+	"gosuda.org/website/view/layout"
+	"gosuda.org/website/view/ui"
+)
+
+const memberLinkClass = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border bg-background/60 px-3.5 py-1.5 text-sm font-bold text-muted-foreground transition-colors hover:border-primary hover:text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+
+const memberTextLinkClass = "rounded outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+
+func membersIndexURL(m *layout.Metadata) string {
+	return m.HomeURL() + "members/"
+}
+
+func memberProfileURL(m *layout.Metadata, handle string) string {
+	return membersIndexURL(m) + url.PathEscape(handle) + "/"
+}
+
+func memberInitial(member types.Member) string {
+	for _, r := range member.Name {
+		return strings.ToUpper(string(r))
+	}
+	return "@"
+}
+
+func memberIsExternal(raw string) bool {
+	return strings.HasPrefix(raw, "https://") || strings.HasPrefix(raw, "http://")
+}
+
+func memberLinkLabel(link types.MemberLink) string {
+	if strings.TrimSpace(link.Label) != "" {
+		return link.Label
+	}
+	return link.URL
+}
+
+func memberCountLabel(count int, singular string, plural string) string {
+	if count == 1 {
+		return strconv.Itoa(count) + " " + singular
+	}
+	return strconv.Itoa(count) + " " + plural
+}
+
+func memberProfilePathTemplate() string {
+	return "root/members/<handle>/profile.json"
+}
+
+templ MembersPage(m *layout.Metadata, members []types.Member) {
+	<!DOCTYPE html>
+	<html lang={ m.Language }>
+		@layout.Head(m)
+		<body>
+			@layout.Header(m)
+			<main>
+				<div class="mx-auto max-w-6xl px-4 pt-12 sm:pt-16">
+					@ui.Badge() {
+						GoSuda members
+					}
+					<h1 class="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">Members</h1>
+					<p class="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+						People who build GoSuda in the open. Each member page collects their writing, selected projects and talks.
+					</p>
+				</div>
+				if len(members) == 0 {
+					@memberEmptyDirectory()
+				} else {
+					<section aria-label="Member profiles" class="mx-auto max-w-6xl px-4 pt-12">
+						<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+							for _, member := range members {
+								<li>
+									@memberCard(m, member)
+								</li>
+							}
+						</ul>
+					</section>
+				}
+			</main>
+			@layout.Footer(m)
+		</body>
+	</html>
+}
+
+templ memberCard(m *layout.Metadata, member types.Member) {
+	@ui.LinkCard(memberProfileURL(m, member.Handle), templ.Attributes{"class": "h-full"}) {
+		<div class="relative z-10 flex h-full flex-col p-6">
+			<div class="flex min-w-0 items-center gap-4">
+				@memberAvatar(member)
+				<div class="min-w-0">
+					<h2 class="truncate text-lg font-bold leading-snug transition-colors group-hover:text-primary">{ member.Name }</h2>
+					<p class="truncate font-mono text-sm text-muted-foreground">{ "@" + member.Handle }</p>
+				</div>
+			</div>
+			if strings.TrimSpace(member.Bio) != "" {
+				<p class="mt-4 line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">{ member.Bio }</p>
+			} else {
+				<div class="flex-1"></div>
+			}
+			if len(member.Projects) > 0 || len(member.Talks) > 0 {
+				<p class="mt-5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+					if len(member.Projects) > 0 {
+						<span>{ memberCountLabel(len(member.Projects), "project", "projects") }</span>
+					}
+					if len(member.Projects) > 0 && len(member.Talks) > 0 {
+						<span aria-hidden="true">·</span>
+					}
+					if len(member.Talks) > 0 {
+						<span>{ memberCountLabel(len(member.Talks), "talk", "talks") }</span>
+					}
+				</p>
+			}
+		</div>
+	}
+}
+
+templ memberAvatar(member types.Member) {
+	if strings.TrimSpace(member.Avatar) != "" {
+		<img src={ templ.SafeURL(member.Avatar) } alt="" width="96" height="96" loading="lazy" decoding="async" class="size-12 shrink-0 rounded-full border bg-muted object-cover"/>
+	} else {
+		<span aria-hidden="true" class="flex size-12 shrink-0 items-center justify-center rounded-full border bg-muted font-mono text-base font-bold text-muted-foreground">{ memberInitial(member) }</span>
+	}
+}
+
+templ memberEmptyDirectory() {
+	<section aria-labelledby="member-empty-heading" class="mx-auto max-w-6xl px-4 pt-12">
+		<div class="rounded-xl border border-dashed bg-card p-6 text-card-foreground sm:p-10">
+			<h2 id="member-empty-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">No member profiles yet</h2>
+			<p class="mt-3 max-w-2xl leading-relaxed text-muted-foreground">
+				Member pages are added by pull request, one file per person. Add yours and it appears in this directory automatically. There is no central list to edit.
+			</p>
+			<ol class="mt-8 grid gap-4 md:grid-cols-3">
+				<li class="rounded-xl border bg-background p-5">
+					<span aria-hidden="true" class="flex size-10 items-center justify-center rounded-lg bg-gradient-to-br from-brand to-brand-2 font-mono text-sm font-bold text-white shadow-lg shadow-brand/30">01</span>
+					<h3 class="mt-5 text-base font-bold">Create the file</h3>
+					<p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+						Branch the repository and add
+						<code class="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.8125rem] text-foreground">{ memberProfilePathTemplate() }</code>
+						with your public handle as the directory name.
+					</p>
+				</li>
+				<li class="rounded-xl border bg-background p-5">
+					<span aria-hidden="true" class="flex size-10 items-center justify-center rounded-lg bg-gradient-to-br from-brand to-brand-2 font-mono text-sm font-bold text-white shadow-lg shadow-brand/30">02</span>
+					<h3 class="mt-5 text-base font-bold">Add your details</h3>
+					<p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+						Set your name, bio, links, selected projects and talks in that one JSON file. Omit anything you cannot point to publicly.
+					</p>
+				</li>
+				<li class="rounded-xl border bg-background p-5">
+					<span aria-hidden="true" class="flex size-10 items-center justify-center rounded-lg bg-gradient-to-br from-brand to-brand-2 font-mono text-sm font-bold text-white shadow-lg shadow-brand/30">03</span>
+					<h3 class="mt-5 text-base font-bold">Open a pull request</h3>
+					<p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+						Posts published under your name or handle appear in your Writing section automatically.
+					</p>
+				</li>
+			</ol>
+			<div class="mt-8">
+				@ui.LinkButton("https://github.com/gosuda/website", ui.Primary, templ.Attributes{"target": "_blank", "rel": "noopener noreferrer"}) {
+					Open the repository
+					@ui.ArrowIcon("size-4")
+				}
+			</div>
+		</div>
+	</section>
+}
+
+templ MemberPage(m *layout.Metadata, profile types.Member, writing []types.MemberArticle) {
+	<!DOCTYPE html>
+	<html lang={ m.Language }>
+		@layout.Head(m)
+		<body>
+			@layout.Header(m)
+			<main>
+				<article class="mx-auto max-w-6xl min-w-0 px-4 pt-10 sm:pt-14">
+					<nav aria-label="Breadcrumb">
+						<ol class="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+							<li>
+								<a href={ templ.SafeURL(m.HomeURL()) } class={ memberTextLinkClass }>Home</a>
+							</li>
+							<li aria-hidden="true">/</li>
+							<li>
+								<a href={ templ.SafeURL(membersIndexURL(m)) } class={ memberTextLinkClass }>Members</a>
+							</li>
+							<li aria-hidden="true">/</li>
+							<li aria-current="page" class="min-w-0 max-w-full truncate font-bold text-foreground">{ profile.Name }</li>
+						</ol>
+					</nav>
+					<header class="mt-8 flex flex-col gap-6 pb-4 sm:flex-row sm:items-start sm:gap-8">
+						@memberPageAvatar(profile)
+						<div class="min-w-0">
+							<p class="break-words font-mono text-sm font-bold text-primary">{ "@" + profile.Handle }</p>
+							<h1 class="mt-2 break-words text-4xl font-bold leading-tight tracking-tight sm:text-5xl">{ profile.Name }</h1>
+							if strings.TrimSpace(profile.Bio) != "" {
+								<p class="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">{ profile.Bio }</p>
+							}
+							if len(profile.Links) > 0 {
+								<ul aria-label="Links" class="mt-6 flex flex-wrap gap-2">
+									for _, link := range profile.Links {
+										<li>
+											@memberLinkPill(link)
+										</li>
+									}
+								</ul>
+							}
+						</div>
+					</header>
+					if len(writing) > 0 {
+						@memberWritingSection(writing)
+					}
+					if len(profile.Projects) > 0 {
+						@memberProjectsSection(profile.Projects)
+					}
+					if len(profile.Talks) > 0 {
+						@memberTalksSection(profile.Talks)
+					}
+				</article>
+			</main>
+			@layout.Footer(m)
+		</body>
+	</html>
+}
+
+templ memberPageAvatar(profile types.Member) {
+	if strings.TrimSpace(profile.Avatar) != "" {
+		<img src={ templ.SafeURL(profile.Avatar) } alt={ profile.Name } width="192" height="192" fetchpriority="high" decoding="async" class="size-24 shrink-0 rounded-full border bg-muted object-cover"/>
+	} else {
+		<span aria-hidden="true" class="flex size-24 shrink-0 items-center justify-center rounded-full border bg-muted font-mono text-3xl font-bold text-muted-foreground">{ memberInitial(profile) }</span>
+	}
+}
+
+templ memberLinkPill(link types.MemberLink) {
+	if memberIsExternal(link.URL) {
+		<a href={ templ.SafeURL(link.URL) } target="_blank" rel="noopener noreferrer" class={ memberLinkClass }>
+			{ memberLinkLabel(link) }
+			@ui.ArrowIcon("size-4")
+		</a>
+	} else {
+		<a href={ templ.SafeURL(link.URL) } class={ memberLinkClass }>
+			{ memberLinkLabel(link) }
+		</a>
+	}
+}
+
+templ memberWritingSection(writing []types.MemberArticle) {
+	<section aria-labelledby="member-writing-heading" class="border-t py-12">
+		<h2 id="member-writing-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">Writing</h2>
+		<ul class="mt-6 divide-y">
+			for _, article := range writing {
+				<li>
+					<a href={ templ.SafeURL(article.URL) } class="group grid gap-1 rounded-md py-5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:grid-cols-[8.5rem_1fr] sm:gap-6">
+						<span class="text-sm leading-relaxed text-muted-foreground">
+							if !article.Date.IsZero() {
+								<time datetime={ article.Date.Format(time.RFC3339) }>{ article.Date.Format("Jan 2, 2006") }</time>
+							}
+						</span>
+						<div class="min-w-0">
+							<div class="flex items-start justify-between gap-4">
+								<h3 class="text-lg font-bold leading-snug transition-colors group-hover:text-primary">{ article.Title }</h3>
+								<span aria-hidden="true" class="mt-1 shrink-0 text-muted-foreground transition-colors group-hover:text-primary">
+									@ui.ArrowIcon("size-4")
+								</span>
+							</div>
+							if strings.TrimSpace(article.Description) != "" {
+								<span class="mt-1.5 line-clamp-2 block text-sm leading-relaxed text-muted-foreground">{ article.Description }</span>
+							}
+						</div>
+					</a>
+				</li>
+			}
+		</ul>
+	</section>
+}
+
+templ memberProjectsSection(projects []types.MemberProject) {
+	<section aria-labelledby="member-projects-heading" class="border-t py-12">
+		<h2 id="member-projects-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">Projects</h2>
+		<ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			for _, project := range projects {
+				<li>
+					if project.URL != "" && memberIsExternal(project.URL) {
+						@ui.LinkCard(project.URL, templ.Attributes{"target": "_blank", "rel": "noopener noreferrer", "class": "h-full"}) {
+							@memberProjectBody(project)
+						}
+					} else if project.URL != "" {
+						@ui.LinkCard(project.URL, templ.Attributes{"class": "h-full"}) {
+							@memberProjectBody(project)
+						}
+					} else {
+						<div class={ ui.CardClass, "h-full" }>
+							@memberProjectBody(project)
+						</div>
+					}
+				</li>
+			}
+		</ul>
+	</section>
+}
+
+templ memberProjectBody(project types.MemberProject) {
+	<div class="relative z-10 flex h-full flex-col p-6">
+		<h3 class="text-base font-bold leading-snug transition-colors group-hover:text-primary">{ project.Name }</h3>
+		if strings.TrimSpace(project.Role) != "" {
+			<p class="mt-3">
+				@ui.Badge() {
+					{ project.Role }
+				}
+			</p>
+		}
+		if strings.TrimSpace(project.Description) != "" {
+			<p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">{ project.Description }</p>
+		} else {
+			<div class="flex-1"></div>
+		}
+		if project.URL != "" {
+			<span class="mt-5 inline-flex items-center gap-1 text-sm font-bold text-primary">
+				Visit project
+				@ui.ArrowIcon("size-4")
+			</span>
+		}
+	</div>
+}
+
+templ memberTalksSection(talks []types.MemberTalk) {
+	<section aria-labelledby="member-talks-heading" class="border-t py-12">
+		<h2 id="member-talks-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">Talks</h2>
+		<ul class="mt-6 divide-y">
+			for _, talk := range talks {
+				<li>
+					if talk.URL != "" {
+						<a href={ templ.SafeURL(talk.URL) } class="group grid gap-1 rounded-md py-5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:grid-cols-[8.5rem_1fr] sm:gap-6">
+							@memberTalkBody(talk)
+						</a>
+					} else {
+						<div class="grid gap-1 py-5 sm:grid-cols-[8.5rem_1fr] sm:gap-6">
+							@memberTalkBody(talk)
+						</div>
+					}
+				</li>
+			}
+		</ul>
+	</section>
+}
+
+templ memberTalkBody(talk types.MemberTalk) {
+	<span class="text-sm leading-relaxed text-muted-foreground">{ talk.Date }</span>
+	<div class="min-w-0">
+		<h3 class="text-lg font-bold leading-snug transition-colors group-hover:text-primary">{ talk.Title }</h3>
+		if strings.TrimSpace(talk.Event) != "" {
+			<p class="mt-1 text-sm font-bold text-muted-foreground">{ talk.Event }</p>
+		}
+	</div>
+}
