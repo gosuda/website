@@ -111,6 +111,11 @@ func generate(gc *GenerationContext) error {
 		return err
 	}
 
+	err = generateGoVanityFiles(gc)
+	if err != nil {
+		return err
+	}
+
 	log.Debug().Msg("done generating website")
 	return nil
 }
