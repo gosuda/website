@@ -1,10 +1,15 @@
 package home
 
-import "time"
+import (
+	"time"
+
+	"gosuda.org/website/internal/types"
+)
 
 type PostPreview struct {
 	Title       string
 	Author      string
+	MemberSlug  string
 	Description string
 	Date        time.Time
 	URL         string
@@ -13,32 +18,20 @@ type PostPreview struct {
 	Category    string
 }
 
-type Category struct {
+type MemberSummary struct {
 	Slug  string
-	Label string
+	Name  string
+	URL   string
+	Count int
 }
 
-// Categories is the display order of the home filter. Slugs match the markdown `category` field.
-var Categories = []Category{
-	{"ai", "AI"},
-	{"network", "Networking"},
-	{"concurrency", "Concurrency"},
-	{"database", "Databases"},
-	{"lowlevel", "Low-level"},
-	{"language", "Language"},
-	{"security", "Security"},
-	{"api", "APIs"},
-	{"release", "Releases"},
-	{"gui", "GUI"},
-}
+type Category = types.Category
+
+// Categories is the display order of the top-level home filter.
+var Categories = types.Categories
 
 func CategoryLabel(slug string) string {
-	for _, c := range Categories {
-		if c.Slug == slug {
-			return c.Label
-		}
-	}
-	return ""
+	return types.CategoryLabel(slug)
 }
 
 type Repo struct {

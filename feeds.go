@@ -30,7 +30,7 @@ func createFeedItem(post *types.Post, doc *types.Document, link string) *feeds.I
 		Id:          langFeedID(post.ID, doc.Metadata.Language),
 		Title:       doc.Metadata.Title,
 		Link:        &feeds.Link{Href: link},
-		Author:      &feeds.Author{Name: doc.Metadata.Author},
+		Author:      &feeds.Author{Name: types.CanonicalAuthor(doc.Metadata.Author)},
 		Description: doc.Metadata.Description,
 		Created:     post.CreatedAt.UTC(),
 		Updated:     post.UpdatedAt.UTC(),

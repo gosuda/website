@@ -22,9 +22,10 @@ type Metadata struct {
 	GoImport    string
 	GoPackage   string
 	GoRepoURL   string
-	Category    string
-	IsIndex     bool
-	CustomHead  string
+	Category     string
+	IsIndex      bool
+	IsCollection bool
+	CustomHead   string
 
 	Alternate *Alternate
 }
@@ -108,6 +109,29 @@ func (m *Metadata) JSONLD() string {
 			"publisher":   publisher,
 		}
 		data, err := json.Marshal(site)
+		if err != nil {
+			return ""
+		}
+		return string(data)
+	}
+
+	if m.IsCollection {
+		profile := map[string]any{
+			"@context":    "https://schema.org",
+			"@type":       "ProfilePage",
+			"name":        m.Title,
+			"description": m.Description,
+			"url":         m.URL,
+			"inLanguage":  m.Language,
+			"publisher":   publisher,
+		}
+		if m.Author != "" && !strings.EqualFold(m.Author, "GoSuda") {
+			profile["mainEntity"] = map[string]any{
+				"@type": "Person",
+				"name":  m.Author,
+			}
+		}
+		data, err := json.Marshal(profile)
 		if err != nil {
 			return ""
 		}

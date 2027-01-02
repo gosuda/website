@@ -47,6 +47,7 @@ export LLM_INIT="false"
    ---
    author: <Your Name>
    title: <Post Title>
+   category: opensource # opensource | go | members (optional, defaults to members)
    ---
    ```
 

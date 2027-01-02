@@ -84,6 +84,10 @@ func generate(gc *GenerationContext) error {
 		if err != nil {
 			return err
 		}
+		err = generateMemberPages(gc, lang)
+		if err != nil {
+			return err
+		}
 	}
 
 	err = generateGlobalFeed(gc)
@@ -201,11 +205,14 @@ func generatePostPages(gc *GenerationContext, lang types.Lang) error {
 			updatedAt = createdAt
 		}
 
+		resolvedCategory := types.ResolveCategory(post.FilePath, post.Main.Metadata.Category, post.Main.Metadata.GoPackage)
+		canonicalAuthor := types.CanonicalAuthor(pm.Author)
+
 		meta := &layout.Metadata{
 			Language:    lang,
 			Title:       pm.Title,
 			Description: pm.Description,
-			Author:      pm.Author,
+			Author:      canonicalAuthor,
 			Image:       baseURL + "/assets/" + post.ID + "_" + lang + ".png",
 			URL:         url,
 			Canonical:   url,
@@ -215,7 +222,7 @@ func generatePostPages(gc *GenerationContext, lang types.Lang) error {
 			UpdatedAt:   updatedAt,
 			GoPackage:   post.Main.Metadata.GoPackage,
 			GoRepoURL:   post.Main.Metadata.GoRepoURL,
-			Category:    post.Main.Metadata.Category,
+			Category:    resolvedCategory,
 		}
 
 		alt := &layout.Alternate{
@@ -388,48 +395,10 @@ func generateIndex(gc *GenerationContext, lang types.Lang, gh *home.GitHubStats)
 	}
 	meta.Alternate = alt
 
-	var posts []*types.Post
-	for _, post := range gc.DataStore.Posts {
-		if post.Main.Metadata.Hidden {
-			continue
-		}
-		posts = append(posts, post)
-	}
-	sort.Slice(posts, func(i, j int) bool {
-		return posts[i].Main.Metadata.Date.After(posts[j].Main.Metadata.Date)
-	})
-
-	var previews []*home.PostPreview
-	for _, post := range posts {
-		pm := post.Main.Metadata
-		if lang != pm.Language {
-			if _, ok := post.Translated[lang]; ok {
-				pm = post.Translated[lang].Metadata
-			} else {
-				continue
-			}
-		}
-
-		postPath := post.Path
-
-		if lang != "en" {
-			postPath = "/" + lang + post.Path
-		}
-
-		previews = append(previews, &home.PostPreview{
-			Title:       pm.Title,
-			Author:      pm.Author,
-			Description: pm.Description,
-			Date:        pm.Date,
-			URL:         postPath,
-			Path:        post.Path,
-			Cover:       coverURL(post),
-			Category:    post.Main.Metadata.Category,
-		})
-	}
+	previews, members, _ := buildPostPreviews(gc, lang)
 
 	stats := home.Stats{GitHub: gh, Articles: len(previews), Languages: len(types.SupportedLanguages)}
-	err = view.IndexPage(meta, stats, previews).Render(ctx, &b)
+	err = view.IndexPage(meta, stats, previews, members).Render(ctx, &b)
 	if err != nil {
 		return err
 	}
@@ -450,11 +419,207 @@ func generateIndex(gc *GenerationContext, lang types.Lang, gh *home.GitHubStats)
 	return nil
 }
 
-// coverURL returns the post's own cover, then its category cover, then the mascot cover.
+func buildPostPreviews(gc *GenerationContext, lang types.Lang) ([]*home.PostPreview, []home.MemberSummary, map[string][]*home.PostPreview) {
+	var posts []*types.Post
+	for _, post := range gc.DataStore.Posts {
+		if post.Main.Metadata.Hidden {
+			continue
+		}
+		posts = append(posts, post)
+	}
+	sort.Slice(posts, func(i, j int) bool {
+		if !posts[i].Main.Metadata.Date.Equal(posts[j].Main.Metadata.Date) {
+			return posts[i].Main.Metadata.Date.After(posts[j].Main.Metadata.Date)
+		}
+		return posts[i].Path < posts[j].Path
+	})
+
+	previews := make([]*home.PostPreview, 0, len(posts))
+	byMember := make(map[string][]*home.PostPreview)
+	memberNames := make(map[string]string)
+
+	for _, post := range posts {
+		pm := post.Main.Metadata
+		if lang != pm.Language {
+			if doc, ok := post.Translated[lang]; ok && doc != nil {
+				pm = doc.Metadata
+			} else {
+				continue
+			}
+		}
+
+		postPath := post.Path
+		if lang != types.LangEnglish {
+			postPath = "/" + lang + post.Path
+		}
+
+		author := types.CanonicalAuthor(pm.Author)
+		memberSlug := types.MemberSlug(author)
+		category := types.ResolveCategory(post.FilePath, post.Main.Metadata.Category, post.Main.Metadata.GoPackage)
+
+		preview := &home.PostPreview{
+			Title:       pm.Title,
+			Author:      author,
+			MemberSlug:  memberSlug,
+			Description: pm.Description,
+			Date:        pm.Date,
+			URL:         postPath,
+			Path:        post.Path,
+			Cover:       coverURL(post),
+			Category:    category,
+		}
+		previews = append(previews, preview)
+
+		if memberSlug != "" {
+			byMember[memberSlug] = append(byMember[memberSlug], preview)
+			if _, exists := memberNames[memberSlug]; !exists {
+				memberNames[memberSlug] = author
+			}
+		}
+	}
+
+	members := make([]home.MemberSummary, 0, len(byMember))
+	for slug, list := range byMember {
+		members = append(members, home.MemberSummary{
+			Slug:  slug,
+			Name:  memberNames[slug],
+			URL:   types.MemberSpacePath(lang, slug),
+			Count: len(list),
+		})
+	}
+	sort.Slice(members, func(i, j int) bool {
+		if members[i].Count != members[j].Count {
+			return members[i].Count > members[j].Count
+		}
+		li, lj := strings.ToLower(members[i].Name), strings.ToLower(members[j].Name)
+		if li != lj {
+			return li < lj
+		}
+		return members[i].Slug < members[j].Slug
+	})
+
+	return previews, members, byMember
+}
+
+func memberLanguages(gc *GenerationContext, memberSlug string) []types.Lang {
+	langSet := make(map[types.Lang]struct{})
+	for _, post := range gc.DataStore.Posts {
+		if post.Main == nil || post.Main.Metadata.Hidden {
+			continue
+		}
+		if types.MemberSlug(post.Main.Metadata.Author) != memberSlug {
+			continue
+		}
+		if post.Main.Metadata.Language != "" {
+			langSet[post.Main.Metadata.Language] = struct{}{}
+		}
+		for l, doc := range post.Translated {
+			if doc != nil {
+				langSet[l] = struct{}{}
+			}
+		}
+	}
+	var langs []types.Lang
+	for _, l := range types.SupportedLanguages {
+		if _, ok := langSet[l]; ok {
+			langs = append(langs, l)
+		}
+	}
+	return langs
+}
+
+func generateMemberPages(gc *GenerationContext, lang types.Lang) error {
+	_, members, byMember := buildPostPreviews(gc, lang)
+	if len(members) == 0 {
+		return nil
+	}
+
+	var b bytes.Buffer
+	ctx := context.Background()
+
+	for _, member := range members {
+		posts := byMember[member.Slug]
+		if len(posts) == 0 {
+			continue
+		}
+
+		pagePath := types.MemberSpacePath(lang, member.Slug)
+		fullURL := baseURL + pagePath
+
+		alt := &layout.Alternate{
+			Default: baseURL + types.MemberSpacePath(types.LangEnglish, member.Slug),
+		}
+		for _, l := range memberLanguages(gc, member.Slug) {
+			alt.Versions = append(alt.Versions, layout.KV{
+				Key:   l,
+				Value: baseURL + types.MemberSpacePath(l, member.Slug),
+			})
+		}
+
+		meta := &layout.Metadata{
+			Language:     lang,
+			Title:        fmt.Sprintf("%s | GoSuda", member.Name),
+			Description:  fmt.Sprintf("Articles and open source projects written by %s on GoSuda.", member.Name),
+			Author:       member.Name,
+			Image:        baseURL + "/assets/images/ogp_placeholder.png",
+			URL:          fullURL,
+			Canonical:    fullURL,
+			BaseURL:      baseURL,
+			CreatedAt:    posts[len(posts)-1].Date,
+			UpdatedAt:    posts[0].Date,
+			IsCollection: true,
+			Alternate:    alt,
+		}
+
+		b.Reset()
+		if err := view.MemberPage(meta, member, members, posts).Render(ctx, &b); err != nil {
+			return err
+		}
+
+		langOut := filepath.Join(distDir, lang, "members", member.Slug+".html")
+		if err := os.MkdirAll(filepath.Dir(langOut), 0755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(langOut, b.Bytes(), 0644); err != nil {
+			return err
+		}
+
+		if lang == types.LangEnglish {
+			rootOut := filepath.Join(distDir, "members", member.Slug+".html")
+			if err := os.MkdirAll(filepath.Dir(rootOut), 0755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(rootOut, b.Bytes(), 0644); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// coverURL returns the post's own cover, then a category cover, then the mascot cover.
 // Covers live at public/assets/covers/<markdown file name>.webp and category-<slug>.webp so adding one never touches the markdown.
 func coverURL(post *types.Post) string {
 	own := strings.TrimSuffix(filepath.Base(post.FilePath), filepath.Ext(post.FilePath)) + ".webp"
-	for _, name := range []string{own, "category-" + post.Main.Metadata.Category + ".webp"} {
+	resolved := types.ResolveCategory(post.FilePath, post.Main.Metadata.Category, post.Main.Metadata.GoPackage)
+	raw := strings.ToLower(strings.TrimSpace(post.Main.Metadata.Category))
+
+	candidates := []string{own}
+	if resolved != "" {
+		candidates = append(candidates, "category-"+resolved+".webp")
+	}
+	if raw != "" && raw != resolved {
+		candidates = append(candidates, "category-"+raw+".webp")
+	}
+	switch resolved {
+	case types.CategoryOpenSource:
+		candidates = append(candidates, "category-network.webp")
+	case types.CategoryGo:
+		candidates = append(candidates, "category-language.webp")
+	}
+
+	for _, name := range candidates {
 		if _, err := os.Stat(filepath.Join(publicDir, "assets", "covers", name)); err == nil {
 			return "/assets/covers/" + name
 		}

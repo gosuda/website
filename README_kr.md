@@ -47,6 +47,7 @@ export LLM_INIT="false"
    ---
    author: <작성자 이름>
    title: <포스트 제목>
+   category: opensource # opensource | go | members (선택, 기본값은 members)
    ---
    ```
 

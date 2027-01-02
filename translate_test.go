@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"gosuda.org/website/internal/types"
+	"gosuda.org/website/view"
+	"gosuda.org/website/view/home"
 	"gosuda.org/website/view/layout"
 )
 
@@ -511,5 +513,222 @@ func TestDocumentHashIgnoresGeneratedMarkdownHTML(t *testing.T) {
 	}
 	if post.Main.HTML != mdNew.HTML {
 		t.Fatal("expected post.Main.HTML to be refreshed with newly rendered HTML")
+	}
+}
+
+func TestRootTaxonomyAndCovers(t *testing.T) {
+	list, err := generateFileList(rootDir)
+	if err != nil {
+		t.Fatalf("failed to generate file list: %v", err)
+	}
+
+	categoryCounts := map[string]int{}
+	members := map[string]string{}
+
+	for _, path := range list {
+		ext := strings.ToLower(filepath.Ext(path))
+		if ext != ".md" && ext != ".markdown" {
+			continue
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		data = []byte(strings.ReplaceAll(string(data), "\r\n", "\n"))
+		doc, err := parseMarkdown(path, data)
+		if err != nil {
+			t.Fatalf("parse %s: %v", path, err)
+		}
+
+		cat := types.ResolveCategory(path, doc.Metadata.Category, doc.Metadata.GoPackage)
+		if types.CategoryLabel(cat) == "" {
+			t.Errorf("%s resolved to unknown category %q", path, cat)
+		}
+		if !doc.Metadata.Hidden {
+			categoryCounts[cat]++
+			author := types.CanonicalAuthor(doc.Metadata.Author)
+			slug := types.MemberSlug(author)
+			if slug == "" {
+				t.Errorf("%s has empty member slug for author %q", path, doc.Metadata.Author)
+			}
+			if prev, exists := members[slug]; exists && prev != author {
+				t.Errorf("member slug collision %q: %q vs %q", slug, prev, author)
+			}
+			members[slug] = author
+		}
+
+		post := &types.Post{
+			FilePath: path,
+			Path:     doc.Metadata.Path,
+			Main:     doc,
+		}
+		cover := coverURL(post)
+		relCover := strings.TrimPrefix(cover, "/")
+		coverPath := filepath.Join(publicDir, filepath.FromSlash(relCover))
+		if _, err := os.Stat(coverPath); err != nil {
+			t.Errorf("%s cover %q does not exist on disk at %s: %v", path, cover, coverPath, err)
+		}
+	}
+
+	for _, c := range types.Categories {
+		if categoryCounts[c.Slug] == 0 {
+			t.Errorf("expected at least 1 visible post in category %q, got 0", c.Slug)
+		}
+	}
+	for _, unexpected := range []string{"rabbit-princess", "lemonmint", "lee-yunjin"} {
+		if _, exists := members[unexpected]; exists {
+			t.Errorf("alias slug %q was not unified into canonical member", unexpected)
+		}
+	}
+	for _, expected := range []string{"gosunuts", "lemon-mint", "yunjin-lee", "snowmerak", "iwanhae", "prravda", "whoisdreamer", "hamori", "yoonhyunwoo"} {
+		if _, exists := members[expected]; !exists {
+			t.Errorf("expected canonical member slug %q in visible posts", expected)
+		}
+	}
+}
+
+func TestCategoryAndMemberViews(t *testing.T) {
+	gc := &GenerationContext{
+		DataStore: &DataStore{
+			Posts: map[string]*types.Post{
+				"p1": {
+					ID:       "p1",
+					FilePath: "root/packages/portal.md",
+					Path:     "/portal",
+					Main: &types.Document{
+						Metadata: types.Metadata{
+							ID:          "p1",
+							Title:       "Portal",
+							Description: "Open relay",
+							Author:      "Rabbit Princess",
+							Language:    "en",
+							Date:        time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
+							Path:        "/portal",
+							GoPackage:   "gosuda.org/portal",
+							Category:    "network",
+						},
+						HTML: "<p>Portal body</p>",
+					},
+				},
+				"p2": {
+					ID:       "p2",
+					FilePath: "root/blog/eface.md",
+					Path:     "/blog/posts/eface",
+					Main: &types.Document{
+						Metadata: types.Metadata{
+							ID:          "p2",
+							Title:       "EFace",
+							Description: "Go internals",
+							Author:      "Gosunuts",
+							Language:    "en",
+							Date:        time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+							Path:        "/blog/posts/eface",
+							Category:    "go",
+						},
+						HTML: "<p>EFace body</p>",
+					},
+				},
+				"p3": {
+					ID:       "p3",
+					FilePath: "root/blog/note.md",
+					Path:     "/blog/posts/note",
+					Main: &types.Document{
+						Metadata: types.Metadata{
+							ID:          "p3",
+							Title:       "Personal Note",
+							Description: "Member essay",
+							Author:      "gosunuts",
+							Language:    "en",
+							Date:        time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC),
+							Path:        "/blog/posts/note",
+							Category:    "members",
+						},
+						HTML: "<p>Note body</p>",
+					},
+				},
+			},
+		},
+	}
+
+	previews, members, byMember := buildPostPreviews(gc, types.LangEnglish)
+	if len(previews) != 3 {
+		t.Fatalf("expected 3 previews, got %d", len(previews))
+	}
+	if len(members) != 1 || members[0].Slug != "gosunuts" || members[0].Name != "gosunuts" || members[0].Count != 3 {
+		t.Fatalf("expected aliases unified into 1 member gosunuts(3), got %+v", members)
+	}
+
+	indexMeta := &layout.Metadata{
+		Language: "en",
+		Title:    "GoSuda | Home",
+		URL:      "https://gosuda.org/",
+		BaseURL:  "https://gosuda.org",
+		IsIndex:  true,
+	}
+	var indexBuf bytes.Buffer
+	if err := view.IndexPage(indexMeta, home.Stats{Articles: 3, Languages: 23}, previews, members).Render(context.Background(), &indexBuf); err != nil {
+		t.Fatalf("render index page: %v", err)
+	}
+	indexHTML := indexBuf.String()
+	for _, want := range []string{
+		`data-category="opensource"`,
+		`data-category="go"`,
+		`data-category="members"`,
+		`data-member-filter`,
+		`data-member="gosunuts"`,
+		`data-member-url="/members/gosunuts"`,
+	} {
+		if !strings.Contains(indexHTML, want) {
+			t.Errorf("index HTML missing %q", want)
+		}
+	}
+
+	postMeta := &layout.Metadata{
+		Language: "en",
+		Title:    "EFace",
+		Author:   "gosunuts",
+		Category: types.CategoryGo,
+		URL:      "https://gosuda.org/blog/posts/eface",
+		BaseURL:  "https://gosuda.org",
+	}
+	var postBuf bytes.Buffer
+	if err := view.PostPage(postMeta, gc.DataStore.Posts["p2"].Main, "/assets/covers/category-language.webp").Render(context.Background(), &postBuf); err != nil {
+		t.Fatalf("render post page: %v", err)
+	}
+	postHTML := postBuf.String()
+	for _, want := range []string{
+		`href="/?category=go#posts"`,
+		`href="/members/gosunuts"`,
+	} {
+		if !strings.Contains(postHTML, want) {
+			t.Errorf("post HTML missing %q", want)
+		}
+	}
+
+	memberMeta := &layout.Metadata{
+		Language:     "en",
+		Title:        "gosunuts | GoSuda",
+		Description:  "Articles by gosunuts",
+		Author:       "gosunuts",
+		URL:          "https://gosuda.org/members/gosunuts",
+		BaseURL:      "https://gosuda.org",
+		IsCollection: true,
+	}
+	var memberBuf bytes.Buffer
+	if err := view.MemberPage(memberMeta, members[0], members, byMember["gosunuts"]).Render(context.Background(), &memberBuf); err != nil {
+		t.Fatalf("render member page: %v", err)
+	}
+	memberHTML := memberBuf.String()
+	for _, want := range []string{
+		`"@type":"ProfilePage"`,
+		`href="/?category=members#posts"`,
+		`data-category-filter`,
+		`data-category="opensource"`,
+		`data-category="go"`,
+		`data-category="members"`,
+	} {
+		if !strings.Contains(memberHTML, want) {
+			t.Errorf("member HTML missing %q", want)
+		}
 	}
 }
