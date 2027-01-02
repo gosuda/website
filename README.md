@@ -47,6 +47,7 @@ export LLM_INIT="false"
    ---
    author: <Your Name>
    title: <Post Title>
+   category: opensource # opensource | go | members (optional, defaults to members)
    ---
    ```
 
@@ -58,6 +59,46 @@ export LLM_INIT="false"
    git commit -m "Add new blog post: my-new-post"
    git push origin my-branch
    ```
+
+## 👤 Member Spaces & Optional Profiles
+
+Publishing any non-hidden post automatically creates a member space at `/members/<slug>` (and `/<lang>/members/<slug>` for active languages) and lists the author in the `/members/` directory.
+
+To customize your bio, avatar, contact links, selected projects, talks, author aliases, or localized name/bio—or to create a member page before publishing your first post—add an optional profile file:
+
+```text
+root/members/<slug>/profile.json
+```
+
+`<slug>` must use lowercase ASCII letters, digits, and single hyphens (`[a-z0-9]+(?:-[a-z0-9]+)*`; `index` is reserved). Do not put a `slug` or `handle` property inside `profile.json`.
+
+Minimal example:
+
+```json
+{
+  "name": "Your Display Name",
+  "bio": "One or two sentences about your public work."
+}
+```
+
+Supported fields:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `name` | string | Required public display name. |
+| `bio` | string | Optional short bio. |
+| `avatar` | string | Optional `https://` or root-local `/...` image URL. |
+| `links` | array | Optional `{"label": string, "url": string}` items (`https://`, root-local `/...`, or `mailto:`). |
+| `projects` | array | Optional `{"name": string, "url": string, "description": string, "role": string}` items (`https://` or `/...`). |
+| `talks` | array | Optional `{"title": string, "event": string, "date": "YYYY-MM-DD", "url": string}` items (`https://` or `/...`). |
+| `authors` | array | Optional extra author aliases matched case-insensitively against post `author` frontmatter. |
+| `translations` | object | Optional per-language `{"name": string, "bio": string}` overrides keyed by active `types.SupportedLanguages` (`en`, `ko`, `ja`, `zh`, `es`, `de`, `fr`, `pt`, `ru`, `da`, `pl`). |
+
+Validate checked-in profiles locally with:
+
+```bash
+go test -count=1 -run 'Member' ./...
+```
 
 ---
 

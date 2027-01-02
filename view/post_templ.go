@@ -65,7 +65,14 @@ func PostPage(m *layout.Metadata, doc *types.Document, cover string) templ.Compo
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = post.Article(doc, "https://gosuda.org"+doc.Metadata.Path, cover).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = post.Article(doc, post.ArticleMeta{
+			Author:        m.Author,
+			MemberURL:     m.AuthorMemberURL(),
+			CategoryLabel: types.CategoryLabel(m.Category),
+			CategoryURL:   types.CategoryFilterURL(m.HomeURL(), m.Category),
+			Canonical:     "https://gosuda.org" + doc.Metadata.Path,
+			Cover:         cover,
+		}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -5,7 +5,7 @@ import (
 	"gosuda.org/website/view/layout"
 )
 
-templ IndexPage(m *layout.Metadata, stats home.Stats, posts []*home.PostPreview) {
+templ IndexPage(m *layout.Metadata, stats home.Stats, posts []*home.PostPreview, members []home.MemberSummary) {
 	<!DOCTYPE html>
 	<html lang={ m.Language }>
 		@layout.Head(m)
@@ -16,7 +16,7 @@ templ IndexPage(m *layout.Metadata, stats home.Stats, posts []*home.PostPreview)
 				@home.StatsBar(stats)
 				@home.Contribute()
 				@home.Projects(stats.GitHub)
-				@home.Posts(posts)
+				@home.Posts(posts, members)
 			</main>
 			@layout.Footer(m)
 		</body>

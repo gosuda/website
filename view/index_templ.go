@@ -14,7 +14,7 @@ import (
 	"gosuda.org/website/view/layout"
 )
 
-func IndexPage(m *layout.Metadata, stats home.Stats, posts []*home.PostPreview) templ.Component {
+func IndexPage(m *layout.Metadata, stats home.Stats, posts []*home.PostPreview, members []home.MemberSummary) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -80,7 +80,7 @@ func IndexPage(m *layout.Metadata, stats home.Stats, posts []*home.PostPreview) 
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = home.Posts(posts).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = home.Posts(posts, members).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -25,12 +25,17 @@ func langFeedID(id string, lang types.Lang) string {
 	return hex.EncodeToString(buf[:])
 }
 
-func createFeedItem(post *types.Post, doc *types.Document, link string) *feeds.Item {
+func createFeedItem(gc *GenerationContext, post *types.Post, doc *types.Document, link string) *feeds.Item {
+	rawAuthor := doc.Metadata.Author
+	if post.Main != nil && strings.TrimSpace(post.Main.Metadata.Author) != "" {
+		rawAuthor = post.Main.Metadata.Author
+	}
+	authorName, _ := gc.authorDir().ResolveForLang(rawAuthor, doc.Metadata.Language)
 	return &feeds.Item{
 		Id:          langFeedID(post.ID, doc.Metadata.Language),
 		Title:       doc.Metadata.Title,
 		Link:        &feeds.Link{Href: link},
-		Author:      &feeds.Author{Name: doc.Metadata.Author},
+		Author:      &feeds.Author{Name: authorName},
 		Description: doc.Metadata.Description,
 		Created:     post.CreatedAt.UTC(),
 		Updated:     post.UpdatedAt.UTC(),
@@ -58,7 +63,7 @@ func generateGlobalFeed(gc *GenerationContext) error {
 		}
 		link := baseURL + post.Path
 
-		globalFeed.Items = append(globalFeed.Items, createFeedItem(post, doc, link))
+		globalFeed.Items = append(globalFeed.Items, createFeedItem(gc, post, doc, link))
 	}
 
 	globalFeed.Items = append(globalFeed.Items, &feeds.Item{
@@ -118,7 +123,7 @@ func generateLocalFeed(gc *GenerationContext, lang types.Lang) error {
 		}
 		link := baseURL + "/" + string(lang) + post.Path
 
-		feed.Items = append(feed.Items, createFeedItem(post, doc, link))
+		feed.Items = append(feed.Items, createFeedItem(gc, post, doc, link))
 	}
 
 	feed.Items = append(feed.Items, &feeds.Item{
