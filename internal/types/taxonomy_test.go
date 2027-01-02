@@ -78,6 +78,15 @@ func TestCanonicalAuthorAndMemberSlug(t *testing.T) {
 }
 
 func TestMemberSpacePathAndCategoryFilterURL(t *testing.T) {
+	if got := MembersDirectoryPath(LangEnglish); got != "/members/" {
+		t.Errorf("MembersDirectoryPath(en) = %q, want /members/", got)
+	}
+	if got := MembersDirectoryPath(LangKorean); got != "/ko/members/" {
+		t.Errorf("MembersDirectoryPath(ko) = %q, want /ko/members/", got)
+	}
+	if got := MembersDirectoryPath(LangDutch); got != "/members/" {
+		t.Errorf("MembersDirectoryPath(nl) = %q, want /members/", got)
+	}
 	if got := MemberSpacePath(LangEnglish, "gosunuts"); got != "/members/gosunuts" {
 		t.Errorf("MemberSpacePath(en) = %q, want /members/gosunuts", got)
 	}

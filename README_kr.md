@@ -59,3 +59,28 @@ export LLM_INIT="false"
    git commit -m "Add new blog post: my-new-post"
    git push origin my-branch
    ```
+
+## 👤 멤버 공간 및 선택적 프로필 (`profile.json`)
+
+글을 작성해 게시하면 별도 설정 없이도 `/members/<slug>`(다국어는 `/<lang>/members/<slug>`)에 멤버 페이지가 자동 생성되고 `/members/` 디렉터리에 등록됩니다.
+
+자기소개(`bio`), 아바타, 외부 링크, 대표 프로젝트, 발표 이력, 추가 필명(`authors`), 다국어 이름·소개를 등록하거나 첫 게시글 작성 전에 멤버 프로필을 먼저 만들고 싶다면 아래 경로에 프로필 파일을 추가하세요.
+
+```text
+root/members/<slug>/profile.json
+```
+
+`<slug>`는 영문 소문자, 숫자, 단일 하이픈만 사용할 수 있으며(`index` 예약어 제외), JSON 내부에는 `slug`나 `handle` 필드를 넣지 않습니다.
+
+```json
+{
+  "name": "표시할 이름",
+  "bio": "진행 중인 작업에 대한 짧은 소개"
+}
+```
+
+로컬 검증 명령:
+
+```bash
+go test -count=1 -run 'Member' ./...
+```

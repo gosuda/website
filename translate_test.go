@@ -712,7 +712,7 @@ func TestCategoryAndMemberViews(t *testing.T) {
 		Author:       "gosunuts",
 		URL:          "https://gosuda.org/members/gosunuts",
 		BaseURL:      "https://gosuda.org",
-		IsCollection: true,
+		MemberHandle: "gosunuts",
 	}
 	var memberBuf bytes.Buffer
 	if err := view.MemberPage(memberMeta, members[0], members, byMember["gosunuts"]).Render(context.Background(), &memberBuf); err != nil {
@@ -721,7 +721,9 @@ func TestCategoryAndMemberViews(t *testing.T) {
 	memberHTML := memberBuf.String()
 	for _, want := range []string{
 		`"@type":"ProfilePage"`,
-		`href="/?category=members#posts"`,
+		`"@type":"Person"`,
+		`"mainEntity"`,
+		`href="/members/"`,
 		`data-category-filter`,
 		`data-category="opensource"`,
 		`data-category="go"`,
@@ -735,26 +737,253 @@ func TestCategoryAndMemberViews(t *testing.T) {
 
 func TestLegacyMemberNavigation(t *testing.T) {
 	for lang, want := range map[string]string{
-		"nl": "/?category=members#posts",
-		"en": "/?category=members#posts",
-		"ko": "/ko/?category=members#posts",
+		"nl": "/members/",
+		"en": "/members/",
+		"ko": "/ko/members/",
 	} {
 		meta := &layout.Metadata{Language: lang}
-		if got := types.CategoryFilterURL(meta.HomeURL(), types.CategoryMembers); got != want {
-			t.Errorf("%s members link = %q, want %q", lang, got, want)
+		if got := meta.MembersURL(); got != want {
+			t.Errorf("%s MembersURL = %q, want %q", lang, got, want)
 		}
 	}
 
 	post := &types.Post{
-		Main: &types.Document{Metadata: types.Metadata{Language: "en", Author: "Rabbit Princess"}},
+		Path: "/blog/posts/legacy",
+		Main: &types.Document{Metadata: types.Metadata{Language: "en", Author: "Rabbit Princess", Path: "/blog/posts/legacy"}},
 		Translated: map[string]*types.Document{
-			"nl": {Metadata: types.Metadata{Language: "nl", Author: "Rabbit Princess"}},
+			"nl": {Metadata: types.Metadata{Language: "nl", Author: "Rabbit Princess", Path: "/blog/posts/legacy"}},
 			"it": nil,
 		},
 	}
 	gc := &GenerationContext{DataStore: &DataStore{Posts: map[string]*types.Post{"p": post}}}
 	langs := memberLanguages(gc, "gosunuts")
-	if len(langs) != 2 || langs[0] != "en" || langs[1] != "nl" {
-		t.Fatalf("member languages = %v, want [en nl]", langs)
+	for _, wantLang := range append(append([]string{}, types.SupportedLanguages...), "nl") {
+		found := false
+		for _, l := range langs {
+			if l == wantLang {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("expected memberLanguages to include %q, got %v", wantLang, langs)
+		}
+	}
+	for _, l := range langs {
+		if l == "it" {
+			t.Fatalf("memberLanguages must not include untranslated legacy language it: %v", langs)
+		}
+	}
+}
+
+func TestCheckedInMemberProfiles(t *testing.T) {
+	dir, err := types.LoadAuthorDirectory(os.DirFS(rootDir))
+	if err != nil {
+		t.Fatalf("invalid checked-in member profiles under %s (members/*/profile.json): %v", rootDir, err)
+	}
+	t.Logf("loaded %d valid checked-in member profiles", len(dir.Profiles()))
+}
+
+func TestUnifiedMemberProfilesAndDirectory(t *testing.T) {
+	root := t.TempDir()
+	outDir := filepath.Join(t.TempDir(), "dist")
+
+	writeProfile := func(slug, body string) {
+		t.Helper()
+		dir := filepath.Join(root, "members", slug)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatalf("mkdir %s: %v", dir, err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "profile.json"), []byte(body), 0644); err != nil {
+			t.Fatalf("write profile %s: %v", slug, err)
+		}
+	}
+
+	writeProfile("gosunuts", `{
+		"name": "Gosunuts",
+		"bio": "Core systems builder.",
+		"avatar": "/assets/test-avatar.png",
+		"links": [
+			{"label": "GitHub", "url": "https://github.com/gosunuts"},
+			{"label": "Email", "url": "mailto:gosunuts@example.com"}
+		],
+		"projects": [
+			{"name": "Portal", "url": "https://github.com/gosuda/portal", "description": "Zero-trust relay.", "role": "Maintainer"}
+		],
+		"talks": [
+			{"title": "Go Runtime Deep Dive", "event": "GoSuda Meetup", "date": "2025-03-01", "url": "https://example.com/talk"}
+		],
+		"authors": ["Alt Handle"],
+		"translations": {
+			"ko": {"name": "고수넛츠", "bio": "코어 시스템 개발자."}
+		}
+	}`)
+	// Zero-post member profile still gets a directory card and profile page.
+	writeProfile("new-member", `{"name": "New Member", "bio": "Joining before first post."}`)
+
+	authorDir, err := types.LoadAuthorDirectory(os.DirFS(root))
+	if err != nil {
+		t.Fatalf("LoadAuthorDirectory: %v", err)
+	}
+
+	gc := &GenerationContext{
+		AuthorDir: authorDir,
+		DataStore: &DataStore{
+			Posts: map[string]*types.Post{
+				"p-builtin": {
+					ID:       "p-builtin",
+					FilePath: "root/packages/portal.md",
+					Path:     "/portal",
+					Main: &types.Document{
+						Metadata: types.Metadata{
+							ID:          "p-builtin",
+							Title:       "Portal Package",
+							Description: "Relay package",
+							Author:      "Rabbit Princess",
+							Language:    "en",
+							Date:        time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC),
+							Path:        "/portal",
+							GoPackage:   "gosuda.org/portal",
+						},
+					},
+					Translated: map[string]*types.Document{
+						"ko": {
+							Metadata: types.Metadata{
+								ID:          "p-builtin",
+								Title:       "포털 패키지",
+								Description: "릴레이 패키지",
+								Author:      "Rabbit Princess",
+								Language:    "ko",
+								Date:        time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC),
+								Path:        "/portal",
+							},
+						},
+					},
+				},
+				"p-untranslated": {
+					ID:       "p-untranslated",
+					FilePath: "root/blog/eface.md",
+					Path:     "/blog/posts/eface",
+					Main: &types.Document{
+						Metadata: types.Metadata{
+							ID:          "p-untranslated",
+							Title:       "EFace Internals",
+							Description: "Untranslated Go post",
+							Author:      "Alt Handle",
+							Language:    "en",
+							Date:        time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
+							Path:        "/blog/posts/eface",
+							Category:    "go",
+						},
+					},
+				},
+				"p-auto": {
+					ID:       "p-auto",
+					FilePath: "root/blog/solo.md",
+					Path:     "/blog/posts/solo",
+					Main: &types.Document{
+						Metadata: types.Metadata{
+							ID:          "p-auto",
+							Title:       "Post Without Profile",
+							Description: "Auto-extracted member",
+							Author:      "Solo Author",
+							Language:    "en",
+							Date:        time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+							Path:        "/blog/posts/solo",
+						},
+					},
+				},
+				"p-hidden": {
+					ID:       "p-hidden",
+					FilePath: "root/blog/secret.md",
+					Path:     "/blog/posts/secret",
+					Main: &types.Document{
+						Metadata: types.Metadata{
+							ID:       "p-hidden",
+							Title:    "Secret Draft",
+							Author:   "gosunuts",
+							Language: "en",
+							Date:     time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC),
+							Path:     "/blog/posts/secret",
+							Hidden:   true,
+						},
+					},
+				},
+			},
+		},
+	}
+
+	for _, lang := range types.AllLanguages() {
+		if err := generateMemberPagesTo(gc, lang, outDir, "https://gosuda.org"); err != nil {
+			t.Fatalf("generateMemberPagesTo(%s): %v", lang, err)
+		}
+	}
+
+	readOut := func(rel string) string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(outDir, rel))
+		if err != nil {
+			t.Fatalf("read %s: %v", rel, err)
+		}
+		return string(b)
+	}
+
+	enDir := readOut(filepath.Join("members", "index.html"))
+	koDir := readOut(filepath.Join("ko", "members", "index.html"))
+	enGosu := readOut(filepath.Join("members", "gosunuts.html"))
+	enGosuPrefixed := readOut(filepath.Join("en", "members", "gosunuts.html"))
+	koGosu := readOut(filepath.Join("ko", "members", "gosunuts.html"))
+	enNew := readOut(filepath.Join("members", "new-member.html"))
+	enSolo := readOut(filepath.Join("members", "solo-author.html"))
+
+	if enGosu != enGosuPrefixed {
+		t.Fatal("expected unprefixed and /en/ member page outputs to match")
+	}
+	if !strings.Contains(enDir, `"CollectionPage"`) || strings.Contains(enDir, `"TechArticle"`) {
+		t.Errorf("directory page must use CollectionPage JSON-LD")
+	}
+	for _, want := range []string{"/members/gosunuts", "/members/solo-author", "/members/new-member", "2 posts", "1 project", "1 talk"} {
+		if !strings.Contains(enDir, want) {
+			t.Errorf("en directory missing %q", want)
+		}
+	}
+	if !strings.Contains(koDir, "고수넛츠") || !strings.Contains(koDir, "코어 시스템 개발자.") {
+		t.Errorf("ko directory missing localized profile name/bio")
+	}
+	for _, want := range []string{
+		`"ProfilePage"`,
+		`"Person"`,
+		`"image":"https://gosuda.org/assets/test-avatar.png"`,
+		"Core systems builder.",
+		"Portal Package",
+		"EFace Internals",
+		`data-category-filter`,
+		`data-category="opensource"`,
+		`data-category="go"`,
+		"Projects",
+		"Zero-trust relay.",
+		"Talks",
+		"Go Runtime Deep Dive",
+		`mailto:gosunuts@example.com`,
+	} {
+		if !strings.Contains(enGosu, want) {
+			t.Errorf("en gosunuts page missing %q", want)
+		}
+	}
+	// Korean member page uses /ko/portal for translated post and falls back to /blog/posts/eface for untranslated post.
+	if !strings.Contains(koGosu, `href="/ko/portal"`) {
+		t.Errorf("ko gosunuts page missing translated post link /ko/portal")
+	}
+	if strings.Contains(koGosu, `href="/ko/blog/posts/eface"`) || !strings.Contains(koGosu, `href="/blog/posts/eface"`) {
+		t.Errorf("ko gosunuts page must fall back to original path /blog/posts/eface for untranslated post")
+	}
+	if strings.Contains(enGosu, "Secret Draft") || strings.Contains(koGosu, "Secret Draft") {
+		t.Errorf("hidden post leaked onto member page")
+	}
+	if !strings.Contains(enNew, "New Member") || !strings.Contains(enNew, "Joining before first post.") {
+		t.Errorf("zero-post profile member page missing expected bio/name")
+	}
+	if !strings.Contains(enSolo, "Solo Author") || !strings.Contains(enSolo, "Post Without Profile") {
+		t.Errorf("auto-extracted post-only member page missing expected content")
 	}
 }

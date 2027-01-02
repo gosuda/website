@@ -29,6 +29,14 @@ type GenerationContext struct {
 	UsedPosts       map[string]struct{}
 	PathMap         map[string]string
 	TranslationJobs []TranslationJob
+	AuthorDir       *types.AuthorDirectory
+}
+
+func (gc *GenerationContext) authorDir() *types.AuthorDirectory {
+	if gc != nil && gc.AuthorDir != nil {
+		return gc.AuthorDir
+	}
+	return types.DefaultAuthorDirectory()
 }
 
 type DataStore struct {

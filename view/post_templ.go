@@ -67,7 +67,7 @@ func PostPage(m *layout.Metadata, doc *types.Document, cover string) templ.Compo
 		}
 		templ_7745c5c3_Err = post.Article(doc, post.ArticleMeta{
 			Author:        m.Author,
-			MemberURL:     types.MemberSpacePath(m.Language, types.MemberSlug(m.Author)),
+			MemberURL:     m.AuthorMemberURL(),
 			CategoryLabel: types.CategoryLabel(m.Category),
 			CategoryURL:   types.CategoryFilterURL(m.HomeURL(), m.Category),
 			Canonical:     "https://gosuda.org" + doc.Metadata.Path,

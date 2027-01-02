@@ -45,20 +45,20 @@ var legacyCategoryByStem = map[string]string{
 	"embedded-nats":                    CategoryOpenSource,
 
 	// Go language, runtime, stdlib, tooling & ecosystem guides
-	"central-http-error":                                    CategoryGo,
-	"fips140-and-golang":                                    CategoryGo,
-	"go-compile-time-variable-injection":                    CategoryGo,
-	"go-for-ai":                                             CategoryGo,
-	"go-if-statement-analysis":                              CategoryGo,
-	"go-on-dotnet-aspire":                                   CategoryGo,
+	"central-http-error":                 CategoryGo,
+	"fips140-and-golang":                 CategoryGo,
+	"go-compile-time-variable-injection": CategoryGo,
+	"go-for-ai":                          CategoryGo,
+	"go-if-statement-analysis":           CategoryGo,
+	"go-on-dotnet-aspire":                CategoryGo,
 	"go-syscall-is-a-brilliant-replacement-of-low-level-io": CategoryGo,
-	"go-tk-helloworld":                                      CategoryGo,
-	"go-tk-imageviewer":                                     CategoryGo,
-	"go-with-openapi":                                       CategoryGo,
-	"green-tea-gc":                                          CategoryGo,
-	"introduce-pqc":                                         CategoryGo,
-	"managed-languages-intro":                               CategoryGo,
-	"modern-language-for-ai-era":                            CategoryGo,
+	"go-tk-helloworld":           CategoryGo,
+	"go-tk-imageviewer":          CategoryGo,
+	"go-with-openapi":            CategoryGo,
+	"green-tea-gc":               CategoryGo,
+	"introduce-pqc":              CategoryGo,
+	"managed-languages-intro":    CategoryGo,
+	"modern-language-for-ai-era": CategoryGo,
 }
 
 // ResolveCategory maps a post's metadata and source path to one of the three
@@ -99,9 +99,9 @@ func isPackagesPath(filePath string) bool {
 	return strings.HasPrefix(slash, "packages/") || strings.Contains(slash, "/packages/")
 }
 
-// authorAliases maps lowercased, whitespace-normalized author names to a single
-// canonical member display name.
-var authorAliases = map[string]string{
+// defaultAuthorAliases maps lowercased, whitespace-normalized author names to
+// a single canonical member display name even before a profile.json exists.
+var defaultAuthorAliases = map[string]string{
 	"gosunuts":        "gosunuts",
 	"rabbit princess": "gosunuts",
 	"lemon mint":      "Lemon Mint",
@@ -110,29 +110,17 @@ var authorAliases = map[string]string{
 	"lee yunjin":      "Yunjin Lee",
 }
 
-// CanonicalAuthor normalizes known author aliases into a single canonical display name.
-// Unknown authors are returned trimmed as-is so new contributors appear automatically.
-func CanonicalAuthor(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return ""
-	}
-	key := strings.ToLower(strings.Join(strings.Fields(trimmed), " "))
-	if canonical, ok := authorAliases[key]; ok {
-		return canonical
-	}
-	return trimmed
+func normalizeAuthorKey(raw string) string {
+	return strings.ToLower(strings.Join(strings.Fields(raw), " "))
 }
 
-// MemberSlug returns a stable URL-safe slug for a canonicalized member name.
-func MemberSlug(author string) string {
-	canonical := CanonicalAuthor(author)
-	if canonical == "" {
+func slugifyMemberName(name string) string {
+	if name == "" {
 		return ""
 	}
 	var b strings.Builder
 	prevDash := false
-	for _, r := range strings.ToLower(canonical) {
+	for _, r := range strings.ToLower(name) {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			b.WriteRune(r)
 			prevDash = false
@@ -143,7 +131,33 @@ func MemberSlug(author string) string {
 			prevDash = true
 		}
 	}
-	return strings.Trim(b.String(), "-")
+	slug := strings.Trim(b.String(), "-")
+	if slug == "index" {
+		return "member-index"
+	}
+	return slug
+}
+
+// CanonicalAuthor normalizes known author aliases into a single canonical display name.
+// Unknown authors are returned trimmed as-is so new contributors appear automatically.
+func CanonicalAuthor(raw string) string {
+	name, _ := defaultAuthorDir.Resolve(raw)
+	return name
+}
+
+// MemberSlug returns a stable URL-safe slug for a canonicalized member name.
+func MemberSlug(author string) string {
+	_, slug := defaultAuthorDir.Resolve(author)
+	return slug
+}
+
+// MembersDirectoryPath returns the localized URL path for the member directory.
+// Unsupported/legacy languages fall back to the English directory "/members/".
+func MembersDirectoryPath(lang Lang) string {
+	if lang == "" || lang == LangEnglish || !IsSupportedLanguage(lang) {
+		return "/members/"
+	}
+	return "/" + lang + "/members/"
 }
 
 // MemberSpacePath returns the localized URL path for a member's space page.

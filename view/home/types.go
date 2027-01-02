@@ -19,10 +19,13 @@ type PostPreview struct {
 }
 
 type MemberSummary struct {
-	Slug  string
-	Name  string
-	URL   string
-	Count int
+	Slug    string
+	Name    string
+	Bio     string
+	Avatar  string
+	URL     string
+	Count   int
+	Profile *types.Profile
 }
 
 type Category = types.Category
