@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	"gosuda.org/website/internal/types"
 )
 
 type Metadata struct {
@@ -40,9 +42,9 @@ type KV struct {
 	Value string
 }
 
-// HomeURL returns the localized home page path.
+// HomeURL falls back to the English index for languages with only retained pages.
 func (m *Metadata) HomeURL() string {
-	if m == nil || m.Language == "" || m.Language == "en" {
+	if m == nil || m.Language == types.LangEnglish || !types.IsSupportedLanguage(m.Language) {
 		return "/"
 	}
 	return "/" + m.Language + "/"

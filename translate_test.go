@@ -732,3 +732,29 @@ func TestCategoryAndMemberViews(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyMemberNavigation(t *testing.T) {
+	for lang, want := range map[string]string{
+		"nl": "/?category=members#posts",
+		"en": "/?category=members#posts",
+		"ko": "/ko/?category=members#posts",
+	} {
+		meta := &layout.Metadata{Language: lang}
+		if got := types.CategoryFilterURL(meta.HomeURL(), types.CategoryMembers); got != want {
+			t.Errorf("%s members link = %q, want %q", lang, got, want)
+		}
+	}
+
+	post := &types.Post{
+		Main: &types.Document{Metadata: types.Metadata{Language: "en", Author: "Rabbit Princess"}},
+		Translated: map[string]*types.Document{
+			"nl": {Metadata: types.Metadata{Language: "nl", Author: "Rabbit Princess"}},
+			"it": nil,
+		},
+	}
+	gc := &GenerationContext{DataStore: &DataStore{Posts: map[string]*types.Post{"p": post}}}
+	langs := memberLanguages(gc, "gosunuts")
+	if len(langs) != 2 || langs[0] != "en" || langs[1] != "nl" {
+		t.Fatalf("member languages = %v, want [en nl]", langs)
+	}
+}

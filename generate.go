@@ -520,7 +520,7 @@ func memberLanguages(gc *GenerationContext, memberSlug string) []types.Lang {
 		}
 	}
 	var langs []types.Lang
-	for _, l := range types.SupportedLanguages {
+	for _, l := range types.AllLanguages() {
 		if _, ok := langSet[l]; ok {
 			langs = append(langs, l)
 		}
