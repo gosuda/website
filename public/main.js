@@ -1263,30 +1263,126 @@ function initCountUp() {
 }
 initCountUp();
 
-// Home posts: category filter and "show more". A pressed category shows all its posts; "All" keeps the rest folded until "show more".
+// Blog & member space filtering: category chips, per-member sub-chips, URL query sync, and "show more".
 (() => {
   const filter = document.querySelector('[data-category-filter]');
-  const more = document.querySelector('[data-show-more]');
-  const cards = document.querySelectorAll('#posts a[data-category]');
-  let slug = '';
+  if (!filter) return;
+  const section = filter.closest('section') || document;
+  const memberFilter = section.querySelector('[data-member-filter]');
+  const spaceLink = section.querySelector('[data-member-space-link]');
+  const spaceLabel = section.querySelector('[data-member-space-label]');
+  const emptyState = section.querySelector('[data-empty-posts]');
+  const more = section.querySelector('[data-show-more]');
+  const cards = Array.from(section.querySelectorAll('a[data-category]'));
+  const categoryButtons = Array.from(filter.querySelectorAll('button[data-category]'));
+  const memberButtons = memberFilter ? Array.from(memberFilter.querySelectorAll('button[data-member]')) : [];
+
+  let category = '';
+  let member = '';
   let expanded = false;
-  const apply = () => {
-    cards.forEach((card) => {
-      card.hidden = slug ? card.dataset.category !== slug : !expanded && card.hasAttribute('data-more');
-    });
-    if (more) more.hidden = expanded || slug !== '';
+
+  const syncURL = () => {
+    if (!memberFilter) return;
+    const url = new URL(window.location.href);
+    if (member) {
+      url.searchParams.set('category', 'members');
+      url.searchParams.set('member', member);
+      url.hash = '#posts';
+    } else if (category) {
+      url.searchParams.set('category', category);
+      url.searchParams.delete('member');
+      url.hash = '#posts';
+    } else {
+      url.searchParams.delete('category');
+      url.searchParams.delete('member');
+    }
+    const next = url.pathname + url.search + url.hash;
+    if (next !== window.location.pathname + window.location.search + window.location.hash) {
+      window.history.replaceState(null, '', next);
+    }
   };
+
+  const apply = (updateURL = false) => {
+    const activeCategory = member ? 'members' : category;
+    let visible = 0;
+    cards.forEach((card) => {
+      let hidden = false;
+      if (member) {
+        hidden = card.dataset.member !== member;
+      } else if (category) {
+        hidden = card.dataset.category !== category;
+      } else {
+        hidden = !expanded && card.hasAttribute('data-more');
+      }
+      card.hidden = hidden;
+      if (!hidden) visible++;
+    });
+
+    if (more) more.hidden = expanded || category !== '' || member !== '';
+    if (emptyState) emptyState.hidden = visible > 0;
+
+    categoryButtons.forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.category === activeCategory));
+    });
+
+    if (memberFilter) {
+      memberFilter.hidden = activeCategory !== 'members';
+      let activeBtn = null;
+      memberButtons.forEach((b) => {
+        const active = b.dataset.member === member;
+        b.setAttribute('aria-pressed', String(active));
+        if (active && member) activeBtn = b;
+      });
+      if (spaceLink) {
+        if (activeBtn && activeBtn.dataset.memberUrl) {
+          spaceLink.href = activeBtn.dataset.memberUrl;
+          if (spaceLabel) spaceLabel.textContent = `${activeBtn.dataset.memberName}'s space`;
+          spaceLink.hidden = false;
+        } else {
+          spaceLink.hidden = true;
+        }
+      }
+    }
+
+    if (updateURL) syncURL();
+  };
+
   more?.addEventListener('click', () => {
     expanded = true;
-    apply();
+    apply(false);
   });
-  filter?.addEventListener('click', (e) => {
+
+  filter.addEventListener('click', (e) => {
     const chip = e.target.closest('button[data-category]');
     if (!chip) return;
-    slug = chip.dataset.category;
-    filter.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === chip)));
-    apply();
+    category = chip.dataset.category || '';
+    member = '';
+    apply(true);
   });
+
+  memberFilter?.addEventListener('click', (e) => {
+    const chip = e.target.closest('button[data-member]');
+    if (!chip) return;
+    const nextMember = chip.dataset.member || '';
+    category = 'members';
+    member = nextMember && nextMember === member ? '' : nextMember;
+    apply(true);
+  });
+
+  if (memberFilter) {
+    const params = new URLSearchParams(window.location.search);
+    const qMember = params.get('member') || '';
+    const qCategory = params.get('category') || '';
+    if (qMember && memberButtons.some((b) => b.dataset.member === qMember)) {
+      category = 'members';
+      member = qMember;
+      apply(false);
+    } else if (qCategory && categoryButtons.some((b) => b.dataset.category === qCategory)) {
+      category = qCategory;
+      member = '';
+      apply(false);
+    }
+  }
 })();
 
 // Pause the hero and marquee animations while they are off screen.

@@ -13,7 +13,14 @@ templ PostPage(m *layout.Metadata, doc *types.Document, cover string) {
 		<body>
 			@layout.Header(m)
 			<main>
-				@post.Article(doc, "https://gosuda.org"+doc.Metadata.Path, cover)
+				@post.Article(doc, post.ArticleMeta{
+					Author:        m.Author,
+					MemberURL:     m.AuthorMemberURL(),
+					CategoryLabel: types.CategoryLabel(m.Category),
+					CategoryURL:   types.CategoryFilterURL(m.HomeURL(), m.Category),
+					Canonical:     "https://gosuda.org" + doc.Metadata.Path,
+					Cover:         cover,
+				})
 			</main>
 			@layout.Footer(m)
 		</body>
